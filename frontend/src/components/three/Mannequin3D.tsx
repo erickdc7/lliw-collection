@@ -4,9 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import type { CatalogItem, Measures, SilhouetteKey, Slot, Swatch } from "@/lib/data";
-import { fitGarment, mergeScene } from "@/lib/three/fit";
-import type { BodyModel } from "@/lib/three/body";
+import type { CatalogItem, Measures, SilhouetteKey, Swatch } from "@/lib/data";
 import type { Outfit } from "@/lib/store";
 import { classifyParts, deformMannequin, mannequinBody } from "@/lib/three/mannequin";
 import { garmentPieces, resolveOutfit, type Piece } from "@/lib/three/garments";
@@ -32,8 +30,6 @@ type Props = {
   idle?: boolean;
   /** Color de fondo de la escena. */
   background?: string;
-  /** Experimental: prenda 3D generada por IA (GLB) que reemplaza a la prenda generada por código. */
-  aiGarment?: { slot: Slot; url: string; color?: string };
   className?: string;
   label: string;
 };
@@ -42,23 +38,7 @@ type Props = {
 
 const MODEL = "/models/mannequin.glb";
 
-function MannequinBody({
-  measures,
-  color,
-  shape,
-  hideArmsAbove,
-  torsoUnder,
-  sleeveColor = "#1d1d22",
-}: {
-  measures: Measures;
-  color: string;
-  shape?: SilhouetteKey | null;
-  /** Por encima de esta altura los brazos quedan dentro de mangas largas: se pintan del color de la manga. */
-  hideArmsAbove?: number;
-  /** Tramo del torso cubierto por la prenda (se pinta del color de la tela por si asoma). */
-  torsoUnder?: [number, number];
-  sleeveColor?: string;
-}) {
+function MannequinBody({ measures, color, shape }: { measures: Measures; color: string; shape?: SilhouetteKey | null }) {
   const { scene } = useGLTF(MODEL, false);
   const base = useMemo(() => {
     let geo: THREE.BufferGeometry | null = null;
@@ -68,45 +48,11 @@ function MannequinBody({
     return geo as unknown as THREE.BufferGeometry;
   }, [scene]);
   const parts = useMemo(() => classifyParts(base), [base]);
-  const geometry = useMemo(() => {
-    const g = deformMannequin(base, parts, measures, shape);
-    g.setAttribute("part", new THREE.BufferAttribute(Float32Array.from(parts), 1));
-    return g;
-  }, [base, parts, measures, shape]);
-  const hide = hideArmsAbove ?? 0;
-  const sleeveRGB = new THREE.Color(sleeveColor)
-    .toArray()
-    .map((v) => v.toFixed(3))
-    .join(", ");
-  const onBeforeCompile = useMemo(
-    () =>
-      hide
-        ? (sh: THREE.WebGLProgramParametersWithUniforms) => {
-            sh.vertexShader = sh.vertexShader
-              .replace("#include <common>", "#include <common>\nattribute float part; varying float vPart; varying float vY;")
-              .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPart = part; vY = position.y;");
-            sh.fragmentShader = sh.fragmentShader
-              .replace("#include <common>", "#include <common>\nvarying float vPart; varying float vY;")
-              .replace(
-                "#include <map_fragment>",
-                `#include <map_fragment>\nif ((vPart > 2.5 && vY > ${hide.toFixed(4)}) || (vPart < 0.5 && vY > ${(torsoUnder?.[0] ?? 9).toFixed(4)} && vY < ${(torsoUnder?.[1] ?? -9).toFixed(4)})) diffuseColor.rgb = vec3(${sleeveRGB});`,
-              );
-          }
-        : undefined,
-    [hide, sleeveRGB, torsoUnder],
-  );
+  const geometry = useMemo(() => deformMannequin(base, parts, measures, shape), [base, parts, measures, shape]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
-      <meshPhysicalMaterial
-        key={`${hide}-${sleeveRGB}-${torsoUnder?.join(",")}`}
-        color={color}
-        roughness={0.42}
-        clearcoat={0.35}
-        clearcoatRoughness={0.5}
-        onBeforeCompile={onBeforeCompile}
-        customProgramCacheKey={() => `mq-${hide}-${sleeveRGB}-${torsoUnder?.join(",")}`}
-      />
+      <meshPhysicalMaterial color={color} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.5} />
     </mesh>
   );
 }
@@ -127,12 +73,7 @@ type PhotoUniforms = { uPhoto: { value: THREE.Texture | null }; uBox: { value: T
  * - foto: la foto real de la prenda se proyecta de frente sobre la cara delantera; costados y espalda
  *   quedan con el color de la tela (las normales del loft miran hacia adentro, por eso el signo).
  */
-function patchShader(
-  shader: THREE.WebGLProgramParametersWithUniforms,
-  sway: boolean,
-  photo: PhotoUniforms | null,
-  under?: { color: string; full: boolean },
-) {
+function patchShader(shader: THREE.WebGLProgramParametersWithUniforms, sway: boolean, photo: PhotoUniforms | null) {
   if (sway) Object.assign(shader.uniforms, SWING);
   if (photo) Object.assign(shader.uniforms, photo);
   shader.vertexShader = shader.vertexShader
@@ -157,23 +98,13 @@ function patchShader(
           : ""
       }`,
     );
-  if (under) {
-    const c = new THREE.Color(under.color).toArray().map((v) => v.toFixed(3)).join(", ");
-    shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLocal; varying vec3 vLocalN;")
-      .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-        diffuseColor.rgb = mix(vec3(${c}), diffuseColor.rgb, ${under.full ? "0.0" : "smoothstep(0.1, 0.6, -normalize(vLocalN).z)"});`,
-      );
-  }
   if (photo)
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         `#include <common>
         uniform sampler2D uPhoto; uniform vec4 uBox; uniform vec4 uRect;
-        ${under ? "" : "varying vec3 vLocal; varying vec3 vLocalN;"}`,
+        varying vec3 vLocal; varying vec3 vLocalN;`,
       )
       .replace(
         "#include <map_fragment>",
@@ -187,7 +118,7 @@ function patchShader(
       );
 }
 
-function GarmentMesh({ piece, rect, under }: { piece: Piece; rect?: THREE.Vector4; under?: string }) {
+function GarmentMesh({ piece, rect }: { piece: Piece; rect?: THREE.Vector4 }) {
   const normal = useMemo(() => weaveNormal(), []);
   const map = useMemo(() => (piece.pattern === "rayas" ? stripes(piece.color) : null), [piece.pattern, piece.color]);
   const sheen = useMemo(() => new THREE.Color(piece.color).lerp(new THREE.Color("#ffffff"), 0.35), [piece.color]);
@@ -208,18 +139,11 @@ function GarmentMesh({ piece, rect, under }: { piece: Piece; rect?: THREE.Vector
     [usePhoto, photo, rect],
   );
   const sway = !!piece.sway;
-  const underSpec = useMemo(
-    () => (under ? { color: under, full: piece.key.includes("sleeve") } : undefined),
-    [under, piece.key],
-  );
   const onBeforeCompile = useMemo(
-    () =>
-      sway || uniforms || underSpec
-        ? (sh: THREE.WebGLProgramParametersWithUniforms) => patchShader(sh, sway, uniforms, underSpec)
-        : undefined,
-    [sway, uniforms, underSpec],
+    () => (sway || uniforms ? (sh: THREE.WebGLProgramParametersWithUniforms) => patchShader(sh, sway, uniforms) : undefined),
+    [sway, uniforms],
   );
-  const cacheKey = `lliw-${sway ? "s" : ""}${uniforms ? "p" : ""}${underSpec ? `u${underSpec.full ? "f" : ""}${under}` : ""}`;
+  const cacheKey = `lliw-${sway ? "s" : ""}${uniforms ? "p" : ""}`;
   if (piece.kind === "button")
     return (
       <mesh geometry={piece.geometry} castShadow>
@@ -244,97 +168,6 @@ function GarmentMesh({ piece, rect, under }: { piece: Piece; rect?: THREE.Vector
       />
     </mesh>
   );
-}
-
-/** Prenda 3D generada por IA, ajustada al maniquí. */
-/** Color medio de una textura (lineal), ignorando el fondo negro vacío del atlas. */
-function averageColor(tex: THREE.Texture | null): THREE.Color | null {
-  const img = tex?.image as CanvasImageSource & { width: number; height: number } | undefined;
-  if (!img || !img.width) return null;
-  const c = document.createElement("canvas");
-  const W = 64;
-  const H = 64;
-  c.width = W;
-  c.height = H;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  if (!ctx) return null;
-  ctx.drawImage(img, 0, 0, W, H);
-  const d = ctx.getImageData(0, 0, W, H).data;
-  const acc = new THREE.Color(0, 0, 0);
-  let n = 0;
-  const tmp = new THREE.Color();
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i] + d[i + 1] + d[i + 2] < 6) continue;
-    tmp.setRGB(d[i] / 255, d[i + 1] / 255, d[i + 2] / 255, THREE.SRGBColorSpace);
-    acc.r += tmp.r;
-    acc.g += tmp.g;
-    acc.b += tmp.b;
-    n++;
-  }
-  return n ? acc.multiplyScalar(1 / n) : null;
-}
-
-/**
- * Prenda 3D generada por IA, ajustada al maniquí.
- * La IA solo vio la foto de frente: su textura se usa adelante (corregida al color real del
- * catálogo) y la espalda y los costados llevan el color real de la tela con su tejido.
- */
-function AiGarment({
-  url,
-  body,
-  target,
-  color,
-}: {
-  url: string;
-  body: BodyModel;
-  target: { x0: number; x1: number; y0: number; y1: number };
-  color: string;
-}) {
-  const { scene } = useGLTF(url, false);
-  const merged = useMemo(() => mergeScene(scene), [scene]);
-  const geometry = useMemo(() => fitGarment(merged.geometry, body, target), [merged, body, target]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  const material = useMemo(() => {
-    const src = merged.material as THREE.MeshStandardMaterial | null;
-    const map = src?.map ?? null;
-    const fabric = new THREE.Color(color); // lineal
-    const avg = averageColor(map);
-    // Ganancia por canal para que la textura de la IA tenga el color real (acotada para no quemar).
-    const gain = avg
-      ? new THREE.Vector3(
-          THREE.MathUtils.clamp(fabric.r / Math.max(avg.r, 1e-3), 0.6, 4),
-          THREE.MathUtils.clamp(fabric.g / Math.max(avg.g, 1e-3), 0.6, 4),
-          THREE.MathUtils.clamp(fabric.b / Math.max(avg.b, 1e-3), 0.6, 4),
-        )
-      : new THREE.Vector3(1, 1, 1);
-    const m = new THREE.MeshStandardMaterial({
-      map,
-      color: 0xffffff,
-      roughness: 0.82,
-      metalness: 0,
-      side: THREE.DoubleSide,
-      normalMap: weaveNormal(),
-      normalScale: new THREE.Vector2(0.1, 0.1),
-    });
-    m.onBeforeCompile = (sh) => {
-      sh.uniforms.uBack = { value: fabric };
-      sh.uniforms.uGain = { value: gain };
-      sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float front; varying float vFront;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvFront = front;");
-      sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", "#include <common>\nuniform vec3 uBack; uniform vec3 uGain; varying float vFront;")
-        .replace(
-          "#include <map_fragment>",
-          `#include <map_fragment>
-          diffuseColor.rgb = mix(uBack, diffuseColor.rgb * uGain, vFront);`,
-        );
-    };
-    m.customProgramCacheKey = () => "lliw-ai";
-    return m;
-  }, [merged, color]);
-  useEffect(() => () => material.dispose(), [material]);
-  return <mesh geometry={geometry} material={material} castShadow receiveShadow />;
 }
 
 /* ---------- Escena ---------- */
@@ -415,7 +248,7 @@ function StudioLights() {
   );
 }
 
-function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape, idle, background, aiGarment }: Props) {
+function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape, idle, background }: Props) {
   const body = useMemo(() => mannequinBody(measures, shape), [measures, shape]);
   useEffect(() => {
     SWING.uHinge.value = body.Y(0.52);
@@ -426,17 +259,6 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
     [outfit, catalog, palette, body, ease],
   );
   useEffect(() => () => pieces.forEach((p) => p.geometry.dispose()), [pieces]);
-  // Recuadro que ocupa la prenda generada por código: ahí se encaja la prenda de IA.
-  const aiTarget = useMemo(() => {
-    if (!aiGarment) return null;
-    const box = new THREE.Box3();
-    for (const p of pieces)
-      if (p.slot === aiGarment.slot && p.kind === "fabric") {
-        p.geometry.computeBoundingBox();
-        box.union(p.geometry.boundingBox!);
-      }
-    return box.isEmpty() ? null : { x0: box.min.x, x1: box.max.x, y0: box.min.y, y1: box.max.y + 0.02 };
-  }, [aiGarment, pieces]);
   const rects = useMemo(() => {
     const out: Partial<Record<string, THREE.Vector4>> = {};
     for (const slot of new Set(pieces.filter((p) => p.image).map((p) => p.slot))) {
@@ -458,28 +280,11 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
 
       <Turntable angle={angle} idle={idle}>
         <Suspense fallback={null}>
-          <MannequinBody
-            measures={measures}
-            color={finishColor}
-            shape={shape}
-            hideArmsAbove={aiGarment && (aiGarment.slot === "bz" || aiGarment.slot === "tp") ? body.Y(0.5) : undefined}
-            sleeveColor={aiGarment?.color}
-            torsoUnder={aiGarment && aiTarget && aiGarment.slot === "bz" ? [aiTarget.y0, body.Y(0.79)] : undefined}
-          />
-          {aiGarment && aiTarget && (
-            <AiGarment url={aiGarment.url} body={body} target={aiTarget} color={aiGarment.color ?? "#333333"} />
-          )}
+          <MannequinBody measures={measures} color={finishColor} shape={shape} />
         </Suspense>
-        {pieces
-          .filter((p) => !aiGarment || p.slot !== aiGarment.slot)
-          .map((p) => (
-            <GarmentMesh
-              key={p.key + p.color}
-              piece={p}
-              rect={rects[p.slot]}
-              under={aiGarment?.slot === "bz" && p.slot === "tp" ? aiGarment.color : undefined}
-            />
-          ))}
+        {pieces.map((p) => (
+          <GarmentMesh key={p.key + p.color} piece={p} rect={rects[p.slot]} />
+        ))}
       </Turntable>
 
       {/* Base del maniquí: disco vino como la marca. */}
