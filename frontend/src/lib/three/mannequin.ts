@@ -9,7 +9,7 @@
  */
 import * as THREE from "three";
 import profile from "@/data/mannequin-profile.json";
-import type { Measures } from "../data";
+import type { Measures, SilhouetteKey } from "../data";
 import type { BodyModel } from "./body";
 import { lerpRing, radiusAt, smooth, type Ring } from "./loft";
 
@@ -105,7 +105,27 @@ export type Deformer = {
 /** 0 torso/cabeza, 1-2 pierna izq./der., 3-4 brazo izq./der. */
 export type Part = 0 | 1 | 2 | 3 | 4;
 
-export function deformer(m: Measures): Deformer {
+/**
+ * Rasgos de forma de cada silueta, además de las medidas.
+ * shoulder: ancho de hombros · belly: volumen del abdomen hacia adelante ·
+ * waistSide: ancho lateral de la cintura · thigh: muslos.
+ */
+export type Shape = { shoulder: number; belly: number; waistSide: number; thigh: number };
+export const SHAPES: Record<SilhouetteKey, Shape> = {
+  reloj: { shoulder: 1.02, belly: 0, waistSide: 0.95, thigh: 1.02 },
+  pera: { shoulder: 0.9, belly: 0, waistSide: 1, thigh: 1.14 },
+  rect: { shoulder: 1, belly: 0.08, waistSide: 1.04, thigh: 0.97 },
+  manz: { shoulder: 0.98, belly: 0.3, waistSide: 0.88, thigh: 0.9 },
+  inv: { shoulder: 1.2, belly: 0, waistSide: 1, thigh: 0.9 },
+};
+const NEUTRAL: Shape = { shoulder: 1, belly: 0, waistSide: 1, thigh: 1 };
+
+/** Joroba suave entre a y c, máxima en b. */
+const bump = (a: number, b: number, c: number, x: number) =>
+  x <= a || x >= c ? 0 : x < b ? smoothstep(a, b, x) : 1 - smoothstep(b, c, x);
+
+export function deformer(m: Measures, shapeKey?: SilhouetteKey | null): Deformer {
+  const sh = shapeKey ? SHAPES[shapeKey] : NEUTRAL;
   const s = m.H / 165;
   // Ancho relativo: medida de la clienta / medida del maniquí (ya escalado por estatura).
   const hipF = m.C / (BASE.hip * s);
@@ -126,6 +146,11 @@ export function deformer(m: Measures): Deformer {
       ],
       fy,
     );
+  /** Factor extra de ancho (x) en hombros y en la cintura según la silueta. */
+  const kxExtra = (fy: number) =>
+    (1 + (sh.shoulder - 1) * bump(0.7, F.shoulder, F.neck, fy)) * (1 + (sh.waistSide - 1) * bump(0.57, F.waist, 0.73, fy));
+  /** Volumen del abdomen hacia adelante (solo la mitad delantera). */
+  const bellyAt = (fy: number) => sh.belly * bump(0.5, 0.64, 0.76, fy);
   const legK = (fy: number) =>
     piecewise(
       [
@@ -136,18 +161,24 @@ export function deformer(m: Measures): Deformer {
         [F.crotch, hipF],
       ],
       fy,
-    );
-  const spread = (fy: number) => piecewise([[0, 1 + (hipF - 1) * 0.5], [F.knee, 1 + (hipF - 1) * 0.7], [F.crotch, hipF]], fy);
+    ) * (1 + (sh.thigh - 1) * bump(F.knee, 0.45, F.crotch + 0.01, fy));
+  const spread = (fy: number) =>
+    piecewise([[0, 1 + (hipF - 1) * 0.5], [F.knee, 1 + (hipF - 1) * 0.7], [F.crotch, hipF]], fy) *
+    (1 + (sh.thigh - 1) * 0.6 * bump(F.knee - 0.1, 0.45, F.crotch + 0.01, fy));
 
   const point = (part: Part, x: number, y: number, z: number): [number, number, number] => {
     const fy = y / H0;
     let nx = x;
     let nz = z;
     if (part === 0) {
-      const c = fy < 0.885 ? at(TORSO, y) : { x: 0, z: 0 };
+      const c = fy < 0.885 ? at(TORSO, y) : { x: 0, z: 0, b: 0.05 };
       const k = fy < F.crotch ? hipF : g(fy);
-      nx = (c.x ?? 0) + (x - (c.x ?? 0)) * k;
-      nz = (c.z ?? 0) + (z - (c.z ?? 0)) * k;
+      const cx = c.x ?? 0;
+      const cz = c.z ?? 0;
+      nx = cx + (x - cx) * k * kxExtra(fy);
+      // El abdomen crece hacia adelante, más cuanto más al frente está el punto.
+      const front = smoothstep(0, 1, (z - cz) / Math.max(0.02, c.b ?? 0.05));
+      nz = cz + (z - cz) * k * (1 + bellyAt(fy) * front);
     } else if (part <= 2) {
       const c = at(LEGS[part - 1], y);
       const k = legK(fy);
@@ -156,7 +187,8 @@ export function deformer(m: Measures): Deformer {
     } else {
       const c = at(ARMS[part - 3], y);
       const cx = c.x ?? 0;
-      const gy = g(Math.max(fy, F.crotch));
+      const fyc = Math.max(fy, F.crotch);
+      const gy = g(fyc) * kxExtra(fyc);
       // Abajo el brazo se aparta tanto como crece el costado; arriba (axila) se une al escalado del torso.
       const t = smoothstep(0.66, 0.745, fy);
       const inner = Math.abs(cx) - c.a;
@@ -205,15 +237,27 @@ const REMAP: [number, number][] = [
   [1, 1],
 ];
 
-export function mannequinBody(m: Measures): BodyModel {
-  const d = deformer(m);
+export function mannequinBody(m: Measures, shape?: SilhouetteKey | null): BodyModel {
+  const d = deformer(m, shape);
+  /** Deforma un anillo con la MISMA función que la malla: se deforma su contorno y se vuelve a medir. */
   const tf = (part: Part) => (r: Ring): Ring => {
-    // Se deforman centro y semiejes con la misma función que la malla.
     const [cx, cy, cz] = d.point(part, r.x ?? 0, r.y, r.z ?? 0);
-    const [ax] = d.point(part, (r.x ?? 0) + r.a, r.y, r.z ?? 0);
-    const [, , bz] = d.point(part, r.x ?? 0, r.y, (r.z ?? 0) + r.b);
-    const k = Math.abs(ax - cx) / Math.max(1e-6, r.a); // mismo factor que la malla en esa altura
-    return { y: cy, x: cx, z: cz, a: Math.abs(ax - cx), b: Math.abs(bz - cz), r: r.r?.map((v) => v * k) };
+    const N = 36;
+    const SAMPLES = 72;
+    const rad = new Array(N).fill(0);
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let k = 0; k < SAMPLES; k++) {
+      const th = ((k + 0.5) / SAMPLES) * Math.PI * 2;
+      const rr = radiusAt(r, th);
+      const [px, , pz] = d.point(part, (r.x ?? 0) + rr * Math.sin(th), r.y, (r.z ?? 0) + rr * Math.cos(th));
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz);
+      let a = Math.atan2(px - cx, pz - cz);
+      if (a < 0) a += Math.PI * 2;
+      const i = Math.floor((a / (Math.PI * 2)) * N) % N;
+      rad[i] = Math.max(rad[i], Math.hypot(px - cx, pz - cz));
+    }
+    for (let i = 0; i < N; i++) if (!rad[i]) rad[i] = (rad[(i + N - 1) % N] + rad[(i + 1) % N]) / 2 || Math.max(...rad);
+    return { y: cy, x: cx, z: cz, a: Math.max(x1 - cx, cx - x0), b: Math.max(z1 - cz, cz - z0), r: rad };
   };
   const torso = smooth(TORSO.map(tf(0)), 2);
   const legs = LEGS.map((l, i) => smooth(l.map(tf((i + 1) as Part)), 2)) as [Ring[], Ring[]];
@@ -259,8 +303,13 @@ export function mannequinBody(m: Measures): BodyModel {
 }
 
 /** Malla del maniquí deformada a las medidas (posiciones nuevas + normales recalculadas). */
-export function deformMannequin(base: THREE.BufferGeometry, parts: Uint8Array, m: Measures) {
-  const d = deformer(m);
+export function deformMannequin(
+  base: THREE.BufferGeometry,
+  parts: Uint8Array,
+  m: Measures,
+  shape?: SilhouetteKey | null,
+) {
+  const d = deformer(m, shape);
   const src = base.attributes.position;
   const out = new Float32Array(src.count * 3);
   for (let i = 0; i < src.count; i++) {

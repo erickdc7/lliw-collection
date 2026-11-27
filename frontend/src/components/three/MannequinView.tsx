@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState } from "react";
-import type { Measures } from "@/lib/data";
+import type { Measures, SilhouetteKey } from "@/lib/data";
 import { fullCatalog } from "@/lib/look";
 import { useLliw, usePalette, type Outfit } from "@/lib/store";
 import { FINISH_COLOR, type Finish } from "./Mannequin3D";
@@ -23,6 +23,7 @@ export function MannequinView({
   angle,
   onAngle,
   ease,
+  shape,
   className = "",
   label,
 }: {
@@ -31,12 +32,15 @@ export function MannequinView({
   angle: number;
   onAngle?: (a: number) => void;
   ease?: number;
+  /** Silueta a representar; por defecto la que eligió la clienta en Estilo. */
+  shape?: SilhouetteKey | null;
   className?: string;
   label: string;
 }) {
   const palette = usePalette();
   const custom = useLliw((s) => s.customItems);
   const skin = useLliw((s) => s.skin);
+  const savedShape = useLliw((s) => s.silhouette);
   const [finish, setFinish] = useState<Finish>("blanco");
   const color = finish === "piel" ? (skin?.hex ?? "#D9A98A") : FINISH_COLOR[finish];
   const options: [Finish, string, string][] = [
@@ -55,6 +59,7 @@ export function MannequinView({
         onAngle={onAngle}
         ease={ease}
         finishColor={color}
+        shape={shape === undefined ? savedShape : shape}
         label={label}
         className="h-full w-full"
       />

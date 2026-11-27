@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
-import type { CatalogItem, Measures, Swatch } from "@/lib/data";
+import type { CatalogItem, Measures, SilhouetteKey, Swatch } from "@/lib/data";
 import type { Outfit } from "@/lib/store";
 import { classifyParts, deformMannequin, mannequinBody } from "@/lib/three/mannequin";
 import { garmentPieces, resolveOutfit, type Piece } from "@/lib/three/garments";
@@ -23,6 +23,8 @@ type Props = {
   onAngle?: (deg: number) => void;
   ease?: number;
   finishColor: string;
+  /** Rasgos de forma de una silueta (hombros, abdomen, muslos). */
+  shape?: SilhouetteKey | null;
   className?: string;
   label: string;
 };
@@ -31,7 +33,7 @@ type Props = {
 
 const MODEL = "/models/mannequin.glb";
 
-function MannequinBody({ measures, color }: { measures: Measures; color: string }) {
+function MannequinBody({ measures, color, shape }: { measures: Measures; color: string; shape?: SilhouetteKey | null }) {
   const { scene } = useGLTF(MODEL, false);
   const base = useMemo(() => {
     let geo: THREE.BufferGeometry | null = null;
@@ -41,7 +43,7 @@ function MannequinBody({ measures, color }: { measures: Measures; color: string 
     return geo as unknown as THREE.BufferGeometry;
   }, [scene]);
   const parts = useMemo(() => classifyParts(base), [base]);
-  const geometry = useMemo(() => deformMannequin(base, parts, measures), [base, parts, measures]);
+  const geometry = useMemo(() => deformMannequin(base, parts, measures, shape), [base, parts, measures, shape]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
@@ -138,7 +140,7 @@ function Turntable({ angle, children }: { angle: number; children: React.ReactNo
   return <group ref={ref}>{children}</group>;
 }
 
-function Framing({ h }: { h: number }) {
+function Framing({ h, halfWidth = 0.78 }: { h: number; halfWidth?: number }) {
   const { camera, size } = useThree();
   useEffect(() => {
     const cam = camera as THREE.PerspectiveCamera;
@@ -146,31 +148,18 @@ function Framing({ h }: { h: number }) {
     const aspect = size.width / size.height;
     const fitH = (h * 1.02) / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     // Medio ancho a encuadrar: brazos incluidos, más margen (las siluetas anchas lo necesitan).
-    const fitW = (0.78 / aspect) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    const fitW = (halfWidth / aspect) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const d = Math.max(fitH, fitW);
     cam.position.set(0, h * 0.52, d);
     cam.lookAt(0, h * 0.49, 0);
     cam.updateProjectionMatrix();
-  }, [camera, size, h]);
+  }, [camera, size, h, halfWidth]);
   return null;
 }
 
-function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor }: Props) {
-  const body = useMemo(() => mannequinBody(measures), [measures]);
-  useEffect(() => {
-    SWING.uHinge.value = body.Y(0.52);
-    SWING.uLen.value = body.Y(0.52) - body.Y(0.27);
-  }, [body]);
-  const pieces = useMemo(
-    () => resolveOutfit(outfit, catalog, palette).flatMap((spec) => garmentPieces(spec, body, ease)),
-    [outfit, catalog, palette, body, ease],
-  );
-  useEffect(() => () => pieces.forEach((p) => p.geometry.dispose()), [pieces]);
-
+function StudioLights() {
   return (
     <>
-      <color attach="background" args={["#f4e8ea"]} />
-      <Framing h={body.h} />
       <ambientLight intensity={0.25} />
       <directionalLight
         position={[1.8, 3.4, 2.6]}
@@ -190,10 +179,31 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
         <Lightformer form="rect" intensity={1.2} position={[3, 1.2, -1]} rotation-y={-Math.PI / 2} scale={[3, 2, 1]} />
         <Lightformer form="ring" intensity={0.8} position={[0, 4, -2]} scale={2} />
       </Environment>
+    </>
+  );
+}
+
+function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape }: Props) {
+  const body = useMemo(() => mannequinBody(measures, shape), [measures, shape]);
+  useEffect(() => {
+    SWING.uHinge.value = body.Y(0.52);
+    SWING.uLen.value = body.Y(0.52) - body.Y(0.27);
+  }, [body]);
+  const pieces = useMemo(
+    () => resolveOutfit(outfit, catalog, palette).flatMap((spec) => garmentPieces(spec, body, ease)),
+    [outfit, catalog, palette, body, ease],
+  );
+  useEffect(() => () => pieces.forEach((p) => p.geometry.dispose()), [pieces]);
+
+  return (
+    <>
+      <color attach="background" args={["#f4e8ea"]} />
+      <Framing h={body.h} />
+      <StudioLights />
 
       <Turntable angle={angle}>
         <Suspense fallback={null}>
-          <MannequinBody measures={measures} color={finishColor} />
+          <MannequinBody measures={measures} color={finishColor} shape={shape} />
         </Suspense>
         {pieces.map((p) => (
           <GarmentMesh key={p.key + p.color} piece={p} />
@@ -237,6 +247,79 @@ export default function Mannequin3D(props: Props) {
         fallback={<p className="p-6 text-sm text-mute">Tu navegador no puede mostrar el maniquí 3D.</p>}
       >
         <Scene {...props} />
+      </Canvas>
+    </div>
+  );
+}
+
+/* ---------- Imágenes de siluetas ---------- */
+
+const SNAP_CACHE = new Map<string, string>();
+
+function Capture({ id, onDone }: { id: string; onDone: (url: string) => void }) {
+  const { gl, scene, camera } = useThree();
+  useEffect(() => {
+    let n = 0;
+    let raf = 0;
+    // Unos cuadros para que carguen luces y sombras antes de capturar.
+    const tick = () => {
+      if (++n < 4) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      gl.render(scene, camera);
+      onDone(gl.domElement.toDataURL("image/png"));
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [id, gl, scene, camera, onDone]);
+  return null;
+}
+
+export type SnapshotItem = { id: string; measures: Measures; shape: SilhouetteKey };
+
+/**
+ * Renderiza una vez una imagen realista (PNG transparente) del maniquí 3D por cada silueta,
+ * con un solo lienzo oculto. Así las tarjetas muestran el maniquí real sin 5 escenas 3D en vivo.
+ */
+export function MannequinSnapshots({
+  items,
+  color,
+  onShot,
+}: {
+  items: SnapshotItem[];
+  color: string;
+  onShot: (id: string, url: string) => void;
+}) {
+  const pending = useMemo(() => items.filter((it) => !SNAP_CACHE.has(`${it.id}:${color}`)), [items, color]);
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    for (const it of items) {
+      const hit = SNAP_CACHE.get(`${it.id}:${color}`);
+      if (hit) onShot(it.id, hit);
+    }
+  }, [items, color, onShot]);
+  const current = pending[i];
+  const done = useMemo(
+    () => (url: string) => {
+      if (!current) return;
+      SNAP_CACHE.set(`${current.id}:${color}`, url);
+      onShot(current.id, url);
+      setI((n) => n + 1);
+    },
+    [current, color, onShot],
+  );
+  if (!current) return null;
+  return (
+    <div aria-hidden className="pointer-events-none fixed top-0 -left-[9999px] h-[480px] w-[300px]">
+      <Canvas shadows dpr={2} gl={{ preserveDrawingBuffer: true, alpha: true }} camera={{ fov: 26, near: 0.1, far: 30 }}>
+        <Framing h={current.measures.H / 100} halfWidth={0.46} />
+        <StudioLights />
+        <Suspense fallback={null}>
+          <MannequinBody measures={current.measures} color={color} shape={current.shape} />
+          <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={1.2} blur={2.4} far={0.8} resolution={256} />
+          <Capture id={current.id} onDone={done} />
+        </Suspense>
       </Canvas>
     </div>
   );

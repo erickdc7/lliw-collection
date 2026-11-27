@@ -7,8 +7,14 @@ import { SilhouetteIcon } from "@/components/SilhouetteIcon";
 import { MannequinView } from "@/components/three/MannequinView";
 import { Button, Label } from "@/components/ui";
 import { HEIGHTS, SILHOUETTES, type HeightKey, type SilhouetteKey } from "@/lib/data";
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useCallback, useMemo, useState } from "react";
 import { useLliw, type Outfit } from "@/lib/store";
+
+const MannequinSnapshots = dynamic(() => import("@/components/three/Mannequin3D").then((m) => m.MannequinSnapshots), {
+  ssr: false,
+});
+const KEYS = Object.keys(SILHOUETTES) as SilhouetteKey[];
 
 /** Estatura representativa de cada rango, para el maniquí. */
 const HEIGHT_CM: Record<HeightKey, number> = { b: 155, m: 165, a: 175 };
@@ -20,6 +26,10 @@ export function StyleGuide() {
   const { silhouette, height, season, setSilhouette, setHeight, setOutfit } = useLliw();
   const sil = silhouette ? SILHOUETTES[silhouette] : null;
   const [angle, setAngle] = useState(0);
+  // Imágenes del maniquí 3D real para cada silueta (se renderizan una vez en el navegador).
+  const [shots, setShots] = useState<Partial<Record<SilhouetteKey, string>>>({});
+  const onShot = useCallback((id: string, url: string) => setShots((p) => ({ ...p, [id]: url })), []);
+  const snapItems = useMemo(() => KEYS.map((k) => ({ id: k, shape: k, measures: { H: 165, ...SILHOUETTES[k].measures } })), []);
 
   const look: Outfit | null = sil
     ? { mode: "sep", bz: { k: sil.bz, c: 0 }, tp: { k: "camisera", c: 7 }, bt: { k: sil.bt, c: 6 }, dr: { k: "recto", c: 0 } }
@@ -36,7 +46,7 @@ export function StyleGuide() {
       <fieldset>
         <legend className="mb-3 text-sm font-medium">Tu silueta</legend>
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
-          {(Object.keys(SILHOUETTES) as SilhouetteKey[]).map((k) => {
+          {KEYS.map((k) => {
             const on = silhouette === k;
             return (
               <button
@@ -48,13 +58,22 @@ export function StyleGuide() {
                   on ? "border-wine bg-blush text-wine-deep" : "border-line bg-card hover:border-[#cdb6bb]"
                 }`}
               >
-                <SilhouetteIcon shape={k} className="h-32 w-auto sm:h-40" />
+                <span className="relative flex h-44 w-full items-center justify-center overflow-hidden sm:h-52">
+                  {shots[k] ? (
+                    // Imagen generada en el navegador (data URL); next/image no aplica.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={shots[k]} alt="" className="h-44 w-auto max-w-full object-contain sm:h-52" />
+                  ) : (
+                    <SilhouetteIcon shape={k} className="h-32 w-auto opacity-60 sm:h-40" />
+                  )}
+                </span>
                 <span className="mt-2 text-center leading-tight">{SILHOUETTES[k].name}</span>
               </button>
             );
           })}
         </div>
       </fieldset>
+      <MannequinSnapshots items={snapItems} color="#ECE7E3" onShot={onShot} />
 
       <div className="mt-6 max-w-xs">
         <Label htmlFor="alt">Estatura</Label>
@@ -82,6 +101,7 @@ export function StyleGuide() {
                 measures={{ H: HEIGHT_CM[height ?? "m"], ...sil.measures }}
                 angle={angle}
                 onAngle={setAngle}
+                shape={silhouette}
                 label={`Maniquí 3D con el look recomendado para silueta ${sil.name}. Arrastra para girarlo.`}
                 className="h-[460px]"
               />
