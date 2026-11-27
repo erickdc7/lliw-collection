@@ -10,7 +10,10 @@
       "pera",
       "manz",
       "rect"
-    ]
+    ],
+    "model3d": {
+      "design": "largo"
+    }
   },
   {
     "id": "mila-blanco",
@@ -23,7 +26,10 @@
       "pera",
       "manz",
       "rect"
-    ]
+    ],
+    "model3d": {
+      "design": "largo"
+    }
   },
   {
     "id": "val-perla",
@@ -36,7 +42,10 @@
       "reloj",
       "rect",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado"
+    }
   },
   {
     "id": "val-plomo",
@@ -49,7 +58,10 @@
       "reloj",
       "rect",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado"
+    }
   },
   {
     "id": "val-azul",
@@ -63,7 +75,10 @@
       "rect",
       "inv",
       "pera"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado"
+    }
   },
   {
     "id": "val-plata",
@@ -76,7 +91,10 @@
       "reloj",
       "rect",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado"
+    }
   },
   {
     "id": "silvia-celeste",
@@ -89,7 +107,11 @@
       "reloj",
       "inv",
       "rect"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado",
+      "sleeve": "tres-cuartos"
+    }
   },
   {
     "id": "silvia-blanco",
@@ -102,7 +124,11 @@
       "reloj",
       "inv",
       "rect"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado",
+      "sleeve": "tres-cuartos"
+    }
   },
   {
     "id": "nala-negro",
@@ -116,7 +142,10 @@
       "pera",
       "rect",
       "manz"
-    ]
+    ],
+    "model3d": {
+      "design": "recto"
+    }
   },
   {
     "id": "nala-blanco",
@@ -129,7 +158,10 @@
       "reloj",
       "pera",
       "rect"
-    ]
+    ],
+    "model3d": {
+      "design": "recto"
+    }
   },
   {
     "id": "conj1-saco",
@@ -145,7 +177,10 @@
       "pera",
       "manz",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado"
+    }
   },
   {
     "id": "conj1-pant",
@@ -165,7 +200,10 @@
       "pera",
       "manz",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "recto"
+    }
   },
   {
     "id": "conj2-saco",
@@ -179,7 +217,11 @@
       "reloj",
       "rect",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado",
+      "pattern": "rayas"
+    }
   },
   {
     "id": "conj2-pant",
@@ -197,7 +239,11 @@
       "reloj",
       "rect",
       "inv"
-    ]
+    ],
+    "model3d": {
+      "design": "recto",
+      "pattern": "rayas"
+    }
   },
   {
     "id": "conj3-saco",
@@ -211,7 +257,11 @@
       "reloj",
       "rect",
       "pera"
-    ]
+    ],
+    "model3d": {
+      "design": "entallado",
+      "pattern": "rayas"
+    }
   },
   {
     "id": "conj3-pant",
@@ -229,7 +279,11 @@
       "reloj",
       "rect",
       "pera"
-    ]
+    ],
+    "model3d": {
+      "design": "recto",
+      "pattern": "rayas"
+    }
   },
   {
     "id": "chaleco-beige",
@@ -241,6 +295,10 @@
     "fits": [
       "rect",
       "reloj"
-    ]
+    ],
+    "model3d": {
+      "design": "chaleco",
+      "pattern": "rayas"
+    }
   }
 ]

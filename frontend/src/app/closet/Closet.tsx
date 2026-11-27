@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { Figure } from "@/components/Figure";
+import { MannequinView } from "@/components/three/MannequinView";
 import { LookSummary } from "@/components/LookSummary";
 import { Button, ButtonLink, Label, Panel } from "@/components/ui";
 import { DEFAULT_MEASURES, DESIGNS, SLOT_LABEL, type CatalogItem, type Slot } from "@/lib/data";
@@ -14,7 +15,9 @@ import { useLliw, usePalette, type Outfit } from "@/lib/store";
 const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 export function Closet() {
-  const { outfit, setOutfit, season, silhouette, customItems } = useLliw();
+  const { outfit, setOutfit, season, silhouette, customItems, measures } = useLliw();
+  const [view, setView] = useState<"3d" | "fotos">("3d");
+  const [angle, setAngle] = useState(0);
   const palette = usePalette();
   const catalog = fullCatalog(customItems);
 
@@ -43,13 +46,44 @@ export function Closet() {
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-24 lg:self-start">
-        <div className="rounded-3xl bg-blush/60">
-          <Figure
-            outfit={outfit}
-            measures={DEFAULT_MEASURES}
-            label="Look armado en el closet"
-            className="mx-auto block h-[min(70vh,560px)] w-auto py-5"
-          />
+        <div className="relative">
+          {view === "3d" ? (
+            <MannequinView
+              outfit={outfit}
+              measures={measures}
+              angle={angle}
+              onAngle={setAngle}
+              label="Look armado en el closet, en maniquí 3D. Arrastra para girarlo."
+              className="h-[min(70vh,560px)]"
+            />
+          ) : (
+            <div className="rounded-3xl bg-blush/60">
+              <Figure
+                outfit={outfit}
+                measures={DEFAULT_MEASURES}
+                label="Look armado en el closet"
+                className="mx-auto block h-[min(70vh,560px)] w-auto py-5"
+              />
+            </div>
+          )}
+          <div className="absolute top-3 right-3 flex rounded-full bg-card/90 p-1 text-sm shadow-sm backdrop-blur" role="group" aria-label="Vista">
+            {(
+              [
+                ["3d", "3D"],
+                ["fotos", "Con fotos"],
+              ] as const
+            ).map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                aria-pressed={view === v}
+                onClick={() => setView(v)}
+                className={`rounded-full px-3 py-1 transition-colors ${view === v ? "bg-wine text-on-wine" : "hover:bg-blush"}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="mt-4 flex flex-wrap gap-3">
           <Button variant="line" onClick={random}>

@@ -129,6 +129,8 @@ export type CatalogItem = {
   color?: string;
   /** Siluetas a las que favorece el corte. */
   fits?: SilhouetteKey[];
+  /** Cómo representar la prenda en el maniquí 3D. */
+  model3d?: { design: string; pattern?: "rayas"; sleeve?: "tres-cuartos" };
   /** Prenda agregada por el personal en este navegador. */
   custom?: boolean;
 };

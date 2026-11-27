@@ -1,0 +1,196 @@
+/**
+ * Prendas 3D: cada una es el cuerpo con holgura, recortado al largo del diseño,
+ * con aberturas (escotes, saco abierto), mangas y botones.
+ */
+import * as THREE from "three";
+import type { CatalogItem, Slot, Swatch } from "../data";
+import { findItem } from "../look";
+import type { Outfit } from "../store";
+import type { BodyModel } from "./body";
+import { ease, loft, slice, smooth, type Ring } from "./loft";
+
+export type GarmentSpec = {
+  slot: Slot;
+  design: string;
+  color: string;
+  pattern?: "rayas";
+  sleeve?: "tres-cuartos";
+};
+
+export type Piece = {
+  key: string;
+  geometry: THREE.BufferGeometry;
+  color: string;
+  pattern?: "rayas";
+  kind: "fabric" | "button";
+};
+
+/** Traduce el look del closet a prendas 3D, en orden de abajo hacia arriba. */
+export function resolveOutfit(o: Outfit, catalog: CatalogItem[], palette: Swatch[]): GarmentSpec[] {
+  const order: Slot[] = o.mode === "dress" ? ["dr", "bz"] : ["bt", "tp", "bz"];
+  return order.flatMap((slot) => {
+    const k = o[slot].k;
+    if (k === "ninguno") return [];
+    const it = findItem(k, catalog);
+    if (it) {
+      if (!it.model3d) return [];
+      return [{ slot, color: it.color ?? "#444", ...it.model3d }];
+    }
+    return [{ slot, design: k, color: palette[o[slot].c]?.hex ?? "#7B0D26" }];
+  });
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+
+/** Escote o abertura delantera que crece entre `from` y `to`. */
+const withGap = (rings: Ring[], from: number, to: number, max: number, below?: { hem: number; max: number }) =>
+  rings.map((r) => {
+    let gap = r.y >= from ? lerp(0, max, clamp01((r.y - from) / (to - from))) : 0;
+    if (below && r.y < from) gap = lerp(0, below.max, clamp01((from - r.y) / (from - below.hem)));
+    return { ...r, gap: Math.max(r.gap ?? 0, gap) };
+  });
+
+/** Falda/faldón bajo la cadera, que rodea ambas piernas. */
+const skirtRings = (b: BodyModel, hem: number, flare: number, e: number, mid?: number): Ring[] => {
+  const Y = (f: number) => f * b.h;
+  const r: Ring[] = [{ y: hem, a: b.hip.a * flare + e, b: b.hip.b * (0.9 + flare * 0.25) + e, z: -0.008 }];
+  if (mid !== undefined)
+    r.push({ y: lerp(hem, Y(0.48), 0.5), a: b.hip.a * mid + e, b: b.hip.b * (0.95 + mid * 0.1) + e, z: -0.009 });
+  r.push({ y: Y(0.485), a: b.hip.a + e, b: b.hip.b + e, z: -0.01 });
+  return r;
+};
+
+const sleeve = (b: BodyModel, side: 0 | 1, endY: number, e: number) =>
+  ease(slice(b.arms[side], endY, b.h * 0.806), (r) => e + (r.y > b.h * 0.77 ? 0.004 : 0));
+
+const button = (x: number, y: number, z: number) => {
+  const g = new THREE.CylinderGeometry(0.0085, 0.0085, 0.005, 16);
+  g.rotateX(Math.PI / 2);
+  g.translate(x, y, z);
+  return g;
+};
+
+/** Profundidad delantera del perfil a una altura (para apoyar botones). */
+const frontZ = (rings: Ring[], y: number) => {
+  const r = slice(rings, y, y + 0.0001)[0];
+  return (r.z ?? 0) + r.b;
+};
+
+export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Piece[] {
+  const Y = (f: number) => f * b.h;
+  const s = b.h / 1.65;
+  const out: Piece[] = [];
+  const base = { color: spec.color, pattern: spec.pattern, kind: "fabric" as const };
+  const add = (key: string, geometry: THREE.BufferGeometry, extra: Partial<Piece> = {}) =>
+    out.push({ key: `${spec.slot}-${key}`, geometry, ...base, ...extra });
+  const m = 0.55 + 0.45 * mult; // holgura elegida en la prueba
+
+  if (spec.slot === "bt") {
+    const e = 0.009 * m;
+    const isPants = spec.design === "recto" || spec.design === "palazzo";
+    if (isPants) {
+      add("waist", loft(ease(slice(b.torso, Y(0.456), Y(0.635)), e), { capBottom: true }));
+      b.legs.forEach((leg, i) => {
+        const rings = ease(slice(leg, Y(0.04), Y(0.49)), e).map((r) => {
+          const below = Y(0.42);
+          const min =
+            spec.design === "palazzo"
+              ? lerp(0.08, 0.135, clamp01((below - r.y) / (below - Y(0.02)))) * s
+              : 0.062 * s;
+          return { ...r, a: Math.max(r.a, min), b: Math.max(r.b, min * 1.02), z: (r.z ?? 0) * 0.5 };
+        });
+        rings.unshift({ ...rings[0], y: Y(0.012) });
+        add(`leg${i}`, loft(rings));
+      });
+    } else {
+      const lapiz = spec.design === "lapiz";
+      const rings = skirtRings(b, Y(0.3), lapiz ? 0.9 : 1.5, e, lapiz ? 0.98 : 1.2).concat(
+        ease(slice(b.torso, Y(0.5), Y(0.635)), e),
+      );
+      add("skirt", loft(smooth(rings, 3)));
+    }
+  }
+
+  if (spec.slot === "tp") {
+    const e = 0.004 * m + 0.002;
+    const neck = Y(0.826);
+    let rings = ease(slice(b.torso, Y(0.585), neck), e);
+    if (spec.design === "camisera" || spec.design === "lazo") {
+      rings = rings.concat([{ y: Y(0.848), a: 0.056 * s + e, b: 0.054 * s + e, z: 0.003, gap: 0 }]);
+      rings = withGap(rings, Y(0.795), Y(0.848), spec.design === "camisera" ? 0.9 : 0.4);
+    }
+    add("body", loft(rings));
+    const end = spec.design === "basico" ? Y(0.71) : Y(0.49);
+    [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e + 0.004))));
+    if (spec.design === "lazo") {
+      const z = frontZ(rings, Y(0.8)) + 0.012;
+      [-1, 1].forEach((side) => {
+        const g = new THREE.SphereGeometry(0.026 * s, 20, 14);
+        g.scale(1, 0.55, 0.4);
+        g.rotateZ(side * 0.35);
+        g.translate(side * 0.022 * s, Y(0.8), z);
+        add(`bow${side}`, g);
+      });
+      const tail = new THREE.CylinderGeometry(0.006, 0.009, 0.09 * s, 10);
+      tail.translate(0, Y(0.8) - 0.045 * s, z - 0.004);
+      add("bowtail", tail);
+    }
+  }
+
+  if (spec.slot === "dr") {
+    const e = 0.007 * m + 0.002;
+    const cruzado = spec.design === "cruzado";
+    let rings = skirtRings(b, Y(0.3), cruzado ? 1.22 : 1.02, e, cruzado ? 1.08 : 1.0).concat(
+      ease(slice(b.torso, Y(0.5), Y(0.826)), e),
+    );
+    rings = cruzado ? withGap(rings, Y(0.68), Y(0.826), 1.15) : withGap(rings, Y(0.79), Y(0.826), 1.1);
+    add("body", loft(smooth(rings, 2)));
+    [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, Y(0.735), e + 0.005))));
+    if (cruzado)
+      add(
+        "belt",
+        loft(ease(slice(b.torso, Y(0.612), Y(0.632)), e + 0.004)),
+        { color: new THREE.Color(spec.color).multiplyScalar(0.7).getStyle() },
+      );
+  }
+
+  if (spec.slot === "bz") {
+    const D: Record<string, { hem: number; e: number; btn: number; gap: number; low: number; boxy?: boolean }> = {
+      entallado: { hem: 0.5, e: 0.016, btn: 0.6, gap: 1.45, low: 0.32 },
+      cruzado: { hem: 0.485, e: 0.02, btn: 0.62, gap: 1.05, low: 0.08 },
+      oversize: { hem: 0.465, e: 0.04, btn: 0.62, gap: 1.5, low: 0.35, boxy: true },
+      largo: { hem: 0.4, e: 0.02, btn: 0.6, gap: 1.4, low: 0.3 },
+      chaleco: { hem: 0.5, e: 0.011, btn: 0.58, gap: 1.75, low: 0.45 },
+    };
+    const d = D[spec.design] ?? D.entallado;
+    const e = d.e * m + 0.004;
+    const neck = Y(0.826);
+    let upper = ease(slice(b.torso, Y(0.5), neck), e);
+    if (d.boxy) upper = upper.map((r) => (r.y < Y(0.76) ? { ...r, a: Math.max(r.a, b.bust.a + e), b: Math.max(r.b, b.bust.b + e * 0.8) } : r));
+    const lower =
+      d.hem < 0.49
+        ? skirtRings(b, Y(d.hem), d.boxy ? 1.08 : 1.05, e, d.hem < 0.45 ? 1.03 : undefined)
+        : [];
+    const bodyRings = lower.length ? lower.concat(upper) : ease(slice(b.torso, Y(d.hem), neck), e);
+    const rings = withGap(bodyRings, Y(d.btn), neck, d.gap, {
+      hem: Y(d.hem),
+      max: d.low,
+    });
+    add("body", loft(smooth(rings, 2)));
+    if (spec.design !== "chaleco") {
+      const end = spec.sleeve === "tres-cuartos" ? Y(0.565) : Y(0.493);
+      [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e * 0.7 + 0.008))));
+    }
+    const btnColor = new THREE.Color(spec.color).multiplyScalar(0.45).getStyle();
+    const ys = spec.design === "cruzado" ? [Y(d.btn) - 0.012, Y(d.btn) - 0.085] : [Y(d.btn) - 0.012, Y(d.btn) - 0.075];
+    const xs = spec.design === "cruzado" ? [-0.042 * s, 0.042 * s] : [0];
+    ys.forEach((y, i) =>
+      xs.forEach((x, j) =>
+        add(`btn${i}${j}`, button(x, y, frontZ(rings, y) + 0.003), { kind: "button", color: btnColor, pattern: undefined }),
+      ),
+    );
+  }
+
+  return out;
+}

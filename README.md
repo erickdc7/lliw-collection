@@ -23,6 +23,7 @@ Abre http://localhost:3000. Variables opcionales en `frontend/.env.local` (ver `
 
 - Catálogo del taller: `frontend/src/data/catalog.json` + imágenes en `frontend/public/garments/`.
 - Paletas, diseños, siluetas y tallas: `frontend/src/lib/data.ts`.
+- Maniquí 3D (closet y prueba virtual): React Three Fiber. El cuerpo y las prendas se generan por código a partir de las medidas (`frontend/src/lib/three/`): no hay modelos 3D que descargar. Cada prenda del taller indica en `catalog.json` (`model3d`) qué diseño, color y tela (lisa o rayada) usar en 3D.
 
 ## Backend
 
