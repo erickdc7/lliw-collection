@@ -1,7 +1,6 @@
 "use client";
 
 import { MessageCircle } from "lucide-react";
-import { Figure } from "@/components/Figure";
 import { MannequinView } from "@/components/three/MannequinView";
 import { LookSummary } from "@/components/LookSummary";
 import { ButtonLink, Label, Panel, btn } from "@/components/ui";
@@ -30,7 +29,6 @@ const viewName = (a: number) =>
 export function Fitting() {
   const { measures: raw, setMeasures, ease, setEase, outfit, code, customItems } = useLliw();
   const [angle, setAngle] = useState(0);
-  const [view, setView] = useState<"3d" | "fotos">("3d");
   // Lo que se escribe se guarda tal cual; la figura y la talla usan valores dentro de rango.
   const measures = Object.fromEntries(
     FIELDS.map((f) => [f.key, Math.min(f.max, Math.max(f.min, raw[f.key] || f.min))]),
@@ -50,56 +48,23 @@ export function Fitting() {
     <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
       <div className="lg:sticky lg:top-24 lg:self-start">
         <div className="relative">
-          {view === "3d" ? (
-            <MannequinView
-              outfit={outfit}
-              measures={measures}
-              angle={angle}
-              onAngle={setAngle}
-              ease={ease}
-              label={`Maniquí 3D con el look, vista ${viewName(angle).toLowerCase()}. Arrastra para girarlo.`}
-              className="h-[min(68vh,560px)]"
-            />
-          ) : (
-            <div className="rounded-3xl bg-blush/60">
-              <Figure
-                outfit={outfit}
-                measures={measures}
-                angle={angle}
-                ease={ease}
-                label={`Figura con el look, vista ${viewName(angle).toLowerCase()}`}
-                className="mx-auto block h-[min(68vh,560px)] w-auto py-5"
-              />
-            </div>
-          )}
+          <MannequinView
+            outfit={outfit}
+            measures={measures}
+            angle={angle}
+            onAngle={setAngle}
+            ease={ease}
+            label={`Maniquí 3D con el look, vista ${viewName(angle).toLowerCase()}. Arrastra para girarlo.`}
+            className="h-[min(68vh,560px)]"
+          />
           <p className="pointer-events-none absolute top-4 left-5 text-sm font-medium text-wine-deep" aria-live="polite">
             {viewName(angle)}
           </p>
-          <div className="absolute top-3 right-3 flex rounded-full bg-card/90 p-1 text-sm shadow-sm backdrop-blur" role="group" aria-label="Vista">
-            {(
-              [
-                ["3d", "3D"],
-                ["fotos", "Con fotos"],
-              ] as const
-            ).map(([v, l]) => (
-              <button
-                key={v}
-                type="button"
-                aria-pressed={view === v}
-                onClick={() => setView(v)}
-                className={`rounded-full px-3 py-1 transition-colors ${view === v ? "bg-wine text-on-wine" : "hover:bg-blush"}`}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
         </div>
-        {view === "3d" && (
-          <p className="mt-2 text-xs text-mute">
-            Arrastra el maniquí para girarlo. Las prendas del taller se muestran con su corte y color aproximados; en
-            «Con fotos» ves la prenda real.
-          </p>
-        )}
+        <p className="mt-2 text-xs text-mute">
+          Arrastra el maniquí para girarlo. Las prendas del taller se muestran con su corte y color aproximados; para
+          verlas tal cual, usa la pestaña «Mi foto».
+        </p>
         <label htmlFor="ang" className="mt-5 mb-2 block text-sm font-medium">
           Girar la figura
         </label>

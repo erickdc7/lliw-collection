@@ -87,5 +87,11 @@ async def tryon(
     try:
         result = await run_in_threadpool(run_tryon, person_path, garment_path, category)
     except TryOnError as e:
+        if e.quota:
+            raise HTTPException(
+                429,
+                "Se agotó por hoy la cuota gratuita de GPU de Hugging Face. "
+                + ("Vuelve a intentarlo mañana." if os.getenv("HF_TOKEN") else "Con un token gratuito de Hugging Face (HF_TOKEN) hay más cuota."),
+            ) from e
         raise HTTPException(502, str(e)) from e
     return FileResponse(result, media_type="image/webp" if result.suffix == ".webp" else "image/png")

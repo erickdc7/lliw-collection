@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Camera, PersonStanding } from "lucide-react";
 import { Fitting } from "./Fitting";
 import { PhotoTryOn } from "./PhotoTryOn";
@@ -9,6 +9,13 @@ type Mode = "maniqui" | "foto";
 
 export function TryOnModes() {
   const [mode, setMode] = useState<Mode>("maniqui");
+  // /prueba?modo=foto abre directamente la pestaña «Mi foto».
+  // (Se lee tras montar para no desalinear el HTML prerenderizado.)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("modo") !== "foto") return;
+    const id = requestAnimationFrame(() => setMode("foto"));
+    return () => cancelAnimationFrame(id);
+  }, []);
   const tabs: [Mode, string, typeof Camera][] = [
     ["maniqui", "Maniquí", PersonStanding],
     ["foto", "Mi foto", Camera],

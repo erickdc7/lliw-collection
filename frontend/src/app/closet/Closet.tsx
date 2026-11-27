@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Shuffle, Sparkles, Trash2 } from "lucide-react";
 import { Figure } from "@/components/Figure";
 import { MannequinView } from "@/components/three/MannequinView";
+import { LookOnPhoto } from "@/components/LookOnPhoto";
 import { LookSummary } from "@/components/LookSummary";
 import { Button, ButtonLink, Label, Panel } from "@/components/ui";
 import { DEFAULT_MEASURES, DESIGNS, SLOT_LABEL, type CatalogItem, type Slot } from "@/lib/data";
@@ -57,20 +58,13 @@ export function Closet() {
               className="h-[min(70vh,560px)]"
             />
           ) : (
-            <div className="rounded-3xl bg-blush/60">
-              <Figure
-                outfit={outfit}
-                measures={DEFAULT_MEASURES}
-                label="Look armado en el closet"
-                className="mx-auto block h-[min(70vh,560px)] w-auto py-5"
-              />
-            </div>
+            <LookOnPhoto outfit={outfit} className="h-[min(70vh,560px)]" />
           )}
           <div className="absolute top-3 right-3 flex rounded-full bg-card/90 p-1 text-sm shadow-sm backdrop-blur" role="group" aria-label="Vista">
             {(
               [
                 ["3d", "3D"],
-                ["fotos", "Con fotos"],
+                ["fotos", "En mi foto"],
               ] as const
             ).map(([v, l]) => (
               <button

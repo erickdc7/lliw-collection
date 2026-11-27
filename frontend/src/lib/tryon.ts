@@ -76,9 +76,11 @@ async function callApi(person: Blob, garment: CatalogItem, signal?: AbortSignal)
   if (!res.ok) {
     const detail = await res.json().catch(() => null);
     throw new Error(
-      res.status === 502
-        ? "El modelo de IA está ocupado o sin cuota en este momento. Intenta de nuevo en unos minutos."
-        : (detail?.detail ?? `Error ${res.status} del servidor.`),
+      res.status === 429
+        ? (detail?.detail ?? "Se agotó por hoy la cuota gratuita de la IA. Intenta mañana.")
+        : res.status === 502
+          ? "El modelo de IA está ocupado o caído en este momento. Intenta de nuevo en unos minutos."
+          : (detail?.detail ?? `Error ${res.status} del servidor.`),
     );
   }
   return res.blob();

@@ -33,7 +33,9 @@ from gradio_client import Client, handle_file
 
 
 class TryOnError(RuntimeError):
-    pass
+    def __init__(self, msg: str, quota: bool = False):
+        super().__init__(msg)
+        self.quota = quota
 
 
 def _token() -> str | None:
@@ -54,19 +56,28 @@ def _path_of(out) -> str:
 def _leffa(person: Path, garment: Path, category: str) -> str:
     kind = {"upper": "upper_body", "lower": "lower_body", "overall": "dresses"}[category]
     client = Client("franciszzj/Leffa", token=_token(), verbose=False)
-    out = client.predict(
-        src_image_path=handle_file(str(person)),
-        ref_image_path=handle_file(str(garment)),
-        ref_acceleration="False",
-        step=30,
-        scale=2.5,
-        seed=42,
-        vt_model_type="viton_hd" if category == "upper" else "dress_code",
-        vt_garment_type=kind,
-        vt_repaint="False",
-        api_name="/leffa_predict_vt",
-    )
-    return _path_of(out)
+    # El Space ha cambiado entre pedir "False" (texto) y False (booleano): se prueban ambos.
+    last: Exception | None = None
+    for no in (False, "False"):
+        try:
+            out = client.predict(
+                src_image_path=handle_file(str(person)),
+                ref_image_path=handle_file(str(garment)),
+                ref_acceleration=no,
+                step=30,
+                scale=2.5,
+                seed=42,
+                vt_model_type="viton_hd" if category == "upper" else "dress_code",
+                vt_garment_type=kind,
+                vt_repaint=no,
+                api_name="/leffa_predict_vt",
+            )
+            return _path_of(out)
+        except Exception as e:  # noqa: BLE001
+            if "is not in the list of choices" not in str(e):
+                raise
+            last = e
+    raise TryOnError(str(last))
 
 
 def _idm(person: Path, garment: Path, category: str) -> str:
@@ -107,4 +118,5 @@ def run_tryon(person: Path, garment: Path, category: str) -> Path:
             return dst
         except Exception as e:  # noqa: BLE001 - se informa y se prueba el siguiente
             errors.append(f"{space}: {type(e).__name__}: {str(e)[:160]}")
-    raise TryOnError("Ningún modelo respondió. " + " | ".join(errors))
+    quota = any("quota" in e.lower() for e in errors)
+    raise TryOnError("Ningún modelo respondió. " + " | ".join(errors), quota=quota)
