@@ -24,7 +24,7 @@ Abre http://localhost:3000. Variables opcionales en `frontend/.env.local` (ver `
 - Catálogo del taller: `frontend/src/data/catalog.json` + imágenes en `frontend/public/garments/`.
 - Paletas, diseños, siluetas y tallas: `frontend/src/lib/data.ts`.
 - Test de color y revisión de «Mi foto» con MediaPipe (en el navegador, sin enviar la foto): modelos en `frontend/public/mediapipe/models/`; el runtime WASM se copia de node_modules al hacer `pnpm dev` o `pnpm build`.
-- Maniquí 3D (closet y prueba virtual): React Three Fiber. El cuerpo y las prendas se generan por código a partir de las medidas (`frontend/src/lib/three/`): no hay modelos 3D que descargar. Cada prenda del taller indica en `catalog.json` (`model3d`) qué diseño, color y tela (lisa o rayada) usar en 3D.
+- Maniquí 3D (closet y prueba virtual): React Three Fiber. El cuerpo es «Female mannequin» de [minusdegree-cho](https://www.cgtrader.com/designers/minusdegree-cho) (CGTrader, Royalty Free), convertido a `frontend/public/models/mannequin.glb` (704 KB) con `node scripts/convert-mannequin.mjs` desde `assets-src/maniqui/Mannequin_female.FBX` (no se sube a Git). El script también genera `src/data/mannequin-profile.json`: cortes del cuerpo cada ~8 mm sobre los que se arma la ropa. El maniquí y la ropa se deforman con la misma función según busto, cintura, cadera y estatura (`src/lib/three/mannequin.ts`); faldas, vestidos y faldones se balancean al girar. Cada prenda del taller indica en `catalog.json` (`model3d`) qué diseño, color y tela (lisa o rayada) usar en 3D.
 
 ## Backend
 

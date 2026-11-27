@@ -97,11 +97,18 @@ export function MobileTabBar() {
 export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-line pb-24 md:pb-0">
-      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-mute sm:flex-row sm:items-center sm:justify-between sm:px-6">
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-mute sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-6">
         <p>
           <span className="font-display text-base text-ink">Lliw Collection</span> · Sastrería femenina a medida
         </p>
         <p>{STORE.place} · Atención por WhatsApp</p>
+        <p className="text-xs sm:basis-full">
+          Maniquí 3D: «Female mannequin» de{" "}
+          <a href="https://www.cgtrader.com/designers/minusdegree-cho" target="_blank" rel="noopener" className="underline">
+            minusdegree-cho
+          </a>{" "}
+          (CGTrader, licencia Royalty Free).
+        </p>
       </div>
     </footer>
   );

@@ -1,0 +1,284 @@
+/**
+ * Maniquí real (modelo de minusdegree-cho, CGTrader) adaptado a las medidas de la clienta.
+ *
+ * - El perfil (mannequin-profile.json) son cortes horizontales del modelo: elipses de torso,
+ *   piernas y brazos cada ~8 mm, generados por scripts/convert-mannequin.mjs.
+ * - `deformer(medidas)` ensancha torso, piernas y brazos según busto, cintura y cadera, y
+ *   escala por estatura. La MISMA función se aplica a la malla del maniquí y a los anillos
+ *   sobre los que se arma la ropa, así ropa y cuerpo nunca se desfasan.
+ */
+import * as THREE from "three";
+import profile from "@/data/mannequin-profile.json";
+import type { Measures } from "../data";
+import type { BodyModel } from "./body";
+import { lerpRing, radiusAt, smooth, type Ring } from "./loft";
+
+type E = { x: number; z: number; a: number; b: number; r?: number[] };
+type Slice = { y: number; joined: boolean; torso?: E | null; legs?: (E | null)[]; arms?: (E | null)[] };
+
+const H0 = profile.height; // 1,65 m: altura del modelo convertido
+const slices = profile.slices as Slice[];
+/** Alturas clave del maniquí, como fracción de la estatura. */
+const F = {
+  ankle: 0.1,
+  knee: 0.295,
+  crotch: 0.53,
+  hip: 0.55,
+  waist: 0.67,
+  bust: 0.745,
+  shoulder: 0.8,
+  neck: 0.855,
+  neckTop: 0.885,
+  wrist: 0.53,
+  hand: 0.435,
+};
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = clamp01((x - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** Interpolación lineal por tramos: puntos [x, y] ordenados por x. */
+const piecewise = (pts: [number, number][], x: number) => {
+  if (x <= pts[0][0]) return pts[0][1];
+  for (let i = 1; i < pts.length; i++)
+    if (x <= pts[i][0]) return lerp(pts[i - 1][1], pts[i][1], (x - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]));
+  return pts[pts.length - 1][1];
+};
+
+/* ---------- Perfil base (en metros, maniquí a 1,65 m) ---------- */
+
+const toRing = (y: number, e: E): Ring => ({ y, x: e.x, z: e.z, a: e.a, b: e.b, r: e.r });
+
+/** Torso de la entrepierna al cuello (en hombros el corte incluye los brazos, como una hombrera). */
+const TORSO: Ring[] = slices
+  .filter((s) => s.joined && s.torso && s.y >= F.crotch * H0 && s.y <= F.neckTop * H0)
+  .filter((_, i) => i % 2 === 0)
+  .map((s) => toRing(s.y, s.torso!));
+
+const LEGS: [Ring[], Ring[]] = [0, 1].map((side) =>
+  slices
+    .filter((s) => s.legs?.[side] && s.y <= F.crotch * H0)
+    .filter((_, i) => i % 2 === 0)
+    .map((s) => toRing(s.y, s.legs![side]!)),
+) as [Ring[], Ring[]];
+
+const ARMS: [Ring[], Ring[]] = [0, 1].map((side) => {
+  const sign = side === 0 ? -1 : 1;
+  const measured = slices
+    .filter((s) => s.arms?.[side] && s.y <= 0.742 * H0)
+    .filter((_, i) => i % 2 === 0)
+    .map((s) => toRing(s.y, s.arms![side]!));
+  const last = measured[measured.length - 1];
+  const top: Ring[] = [
+    { y: 0.775 * H0, x: sign * 0.142, z: -0.045, a: 0.034, b: 0.042 },
+    { y: 0.8 * H0, x: sign * 0.136, z: -0.036, a: 0.038, b: 0.05 },
+    { y: 0.825 * H0, x: sign * 0.128, z: -0.034, a: 0.028, b: 0.04 },
+  ];
+  return measured.concat(top.filter((r) => r.y > last.y));
+}) as [Ring[], Ring[]];
+
+const at = (rings: Ring[], y: number): Ring => {
+  if (y <= rings[0].y) return rings[0];
+  for (let i = 1; i < rings.length; i++)
+    if (y <= rings[i].y) return { ...lerpRing(rings[i - 1], rings[i], (y - rings[i - 1].y) / (rings[i].y - rings[i - 1].y)), y };
+  return rings[rings.length - 1];
+};
+
+/** Contorno de una elipse (Ramanujan), en cm. */
+const circ = (a: number, b: number) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) * 100;
+const BASE = {
+  bust: circ(at(TORSO, F.bust * H0 - 0.003).a, at(TORSO, F.bust * H0 - 0.003).b),
+  waist: circ(at(TORSO, F.waist * H0).a, at(TORSO, F.waist * H0).b),
+  hip: circ(at(TORSO, F.crotch * H0 + 0.01).a, at(TORSO, F.crotch * H0 + 0.01).b),
+};
+
+/* ---------- Deformación por medidas ---------- */
+
+export type Deformer = {
+  s: number;
+  h: number;
+  /** Deforma un punto del maniquí base (metros, altura 1,65). */
+  point: (part: Part, x: number, y: number, z: number) => [number, number, number];
+};
+/** 0 torso/cabeza, 1-2 pierna izq./der., 3-4 brazo izq./der. */
+export type Part = 0 | 1 | 2 | 3 | 4;
+
+export function deformer(m: Measures): Deformer {
+  const s = m.H / 165;
+  // Ancho relativo: medida de la clienta / medida del maniquí (ya escalado por estatura).
+  const hipF = m.C / (BASE.hip * s);
+  const waistF = m.W / (BASE.waist * s);
+  const bustF = m.B / (BASE.bust * s);
+  const armF = 1 + (bustF - 1) * 0.45;
+
+  const g = (fy: number) =>
+    piecewise(
+      [
+        [F.crotch, hipF],
+        [F.hip, hipF],
+        [F.waist, waistF],
+        [F.bust, bustF],
+        [F.shoulder, 1 + (bustF - 1) * 0.55],
+        [F.neck, 1 + (bustF - 1) * 0.2],
+        [F.neckTop, 1],
+      ],
+      fy,
+    );
+  const legK = (fy: number) =>
+    piecewise(
+      [
+        [0, 1 + (hipF - 1) * 0.25],
+        [F.ankle, 1 + (hipF - 1) * 0.3],
+        [F.knee, 1 + (hipF - 1) * 0.45],
+        [0.42, 1 + (hipF - 1) * 0.8],
+        [F.crotch, hipF],
+      ],
+      fy,
+    );
+  const spread = (fy: number) => piecewise([[0, 1 + (hipF - 1) * 0.5], [F.knee, 1 + (hipF - 1) * 0.7], [F.crotch, hipF]], fy);
+
+  const point = (part: Part, x: number, y: number, z: number): [number, number, number] => {
+    const fy = y / H0;
+    let nx = x;
+    let nz = z;
+    if (part === 0) {
+      const c = fy < 0.885 ? at(TORSO, y) : { x: 0, z: 0 };
+      const k = fy < F.crotch ? hipF : g(fy);
+      nx = (c.x ?? 0) + (x - (c.x ?? 0)) * k;
+      nz = (c.z ?? 0) + (z - (c.z ?? 0)) * k;
+    } else if (part <= 2) {
+      const c = at(LEGS[part - 1], y);
+      const k = legK(fy);
+      nx = (c.x ?? 0) * spread(fy) + (x - (c.x ?? 0)) * k;
+      nz = (c.z ?? 0) + (z - (c.z ?? 0)) * k;
+    } else {
+      const c = at(ARMS[part - 3], y);
+      const cx = c.x ?? 0;
+      const gy = g(Math.max(fy, F.crotch));
+      // Abajo el brazo se aparta tanto como crece el costado; arriba (axila) se une al escalado del torso.
+      const t = smoothstep(0.66, 0.745, fy);
+      const inner = Math.abs(cx) - c.a;
+      const shift = Math.sign(cx) * (gy - 1) * lerp(Math.max(inner, at(TORSO, Math.max(y, F.crotch * H0)).a), Math.abs(cx), t);
+      const k = lerp(armF, gy, t);
+      nx = cx + shift + (x - cx) * k;
+      nz = (c.z ?? 0) + (z - (c.z ?? 0)) * k;
+    }
+    return [nx * s, y * s, nz * s];
+  };
+
+  return { s, h: H0 * s, point };
+}
+
+/** A qué parte del cuerpo pertenece un vértice del maniquí base. */
+export function partOf(x: number, y: number): Part {
+  const fy = y / H0;
+  if (fy >= F.hand - 0.01 && fy <= 0.745) {
+    const arm = ARMS[x < 0 ? 0 : 1];
+    if (y >= arm[0].y - 0.01) {
+      const c = at(arm, y);
+      const torsoEdge = fy >= F.crotch ? at(TORSO, y).a : at(LEGS[x < 0 ? 0 : 1], y).a + Math.abs(at(LEGS[x < 0 ? 0 : 1], y).x ?? 0);
+      const split = (torsoEdge + Math.abs(c.x ?? 0) - c.a) / 2;
+      if (Math.abs(x) > split) return x < 0 ? 3 : 4;
+    }
+  }
+  if (fy < F.crotch) return x < 0 ? 1 : 2;
+  return 0;
+}
+
+/* ---------- Cuerpo para la ropa ---------- */
+
+/** Fracciones del cuerpo paramétrico anterior → alturas de este maniquí (la ropa usa las primeras). */
+const REMAP: [number, number][] = [
+  [0, 0],
+  [0.045, F.ankle],
+  [0.285, F.knee],
+  [0.455, F.crotch],
+  [0.485, F.wrist],
+  [0.52, F.hip],
+  [0.62, F.waist],
+  [0.728, F.bust],
+  [0.797, F.shoulder],
+  [0.826, F.neck],
+  [0.875, F.neckTop],
+  [1, 1],
+];
+
+export function mannequinBody(m: Measures): BodyModel {
+  const d = deformer(m);
+  const tf = (part: Part) => (r: Ring): Ring => {
+    // Se deforman centro y semiejes con la misma función que la malla.
+    const [cx, cy, cz] = d.point(part, r.x ?? 0, r.y, r.z ?? 0);
+    const [ax] = d.point(part, (r.x ?? 0) + r.a, r.y, r.z ?? 0);
+    const [, , bz] = d.point(part, r.x ?? 0, r.y, (r.z ?? 0) + r.b);
+    const k = Math.abs(ax - cx) / Math.max(1e-6, r.a); // mismo factor que la malla en esa altura
+    return { y: cy, x: cx, z: cz, a: Math.abs(ax - cx), b: Math.abs(bz - cz), r: r.r?.map((v) => v * k) };
+  };
+  const torso = smooth(TORSO.map(tf(0)), 2);
+  const legs = LEGS.map((l, i) => smooth(l.map(tf((i + 1) as Part)), 2)) as [Ring[], Ring[]];
+  const arms = ARMS.map((a, i) => smooth(a.map(tf((i + 3) as Part)), 2)) as [Ring[], Ring[]];
+  const ringAt = (y: number) => at(torso, y);
+  const hip = ringAt(F.hip * d.h);
+  const waist = ringAt(F.waist * d.h);
+  const bust = ringAt(F.bust * d.h - 0.005);
+  return {
+    h: d.h,
+    Y: (f: number) => piecewise(REMAP, f) * d.h,
+    hip: { a: hip.a, b: hip.b },
+    waist: { a: waist.a, b: waist.b },
+    bust: { a: bust.a, b: bust.b },
+    shoulder: ringAt(F.shoulder * d.h).a,
+    torso,
+    legs,
+    arms,
+    envelope: (y, zc) => {
+      if (y < legs[0][0].y || y > legs[0][legs[0].length - 1].y) return null;
+      const N = 36;
+      const out = new Array(N).fill(0);
+      for (const leg of legs) {
+        const r = at(leg, y);
+        for (let k = 0; k < 72; k++) {
+          const th = (k / 72) * Math.PI * 2;
+          const rad = radiusAt(r, th);
+          const px = (r.x ?? 0) + rad * Math.sin(th);
+          const pz = (r.z ?? 0) + rad * Math.cos(th) - zc;
+          let a = Math.atan2(px, pz);
+          if (a < 0) a += Math.PI * 2;
+          const i = Math.floor((a / (Math.PI * 2)) * N) % N;
+          out[i] = Math.max(out[i], Math.hypot(px, pz));
+        }
+      }
+      // Entre piernas (adelante y atrás) no hay puntos: se rellena con los vecinos.
+      for (let i = 0; i < N; i++) if (!out[i]) out[i] = Math.max(out[(i + N - 1) % N], out[(i + 1) % N]);
+      return out;
+    },
+    head: { y: 0.94 * d.h, r: 0.07 * d.s },
+    feet: [],
+  };
+}
+
+/** Malla del maniquí deformada a las medidas (posiciones nuevas + normales recalculadas). */
+export function deformMannequin(base: THREE.BufferGeometry, parts: Uint8Array, m: Measures) {
+  const d = deformer(m);
+  const src = base.attributes.position;
+  const out = new Float32Array(src.count * 3);
+  for (let i = 0; i < src.count; i++) {
+    const p = d.point(parts[i] as Part, src.getX(i), src.getY(i), src.getZ(i));
+    out[i * 3] = p[0];
+    out[i * 3 + 1] = p[1];
+    out[i * 3 + 2] = p[2];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(out, 3));
+  if (base.index) g.setIndex(base.index);
+  g.computeVertexNormals();
+  return g;
+}
+
+export function classifyParts(base: THREE.BufferGeometry) {
+  const p = base.attributes.position;
+  const parts = new Uint8Array(p.count);
+  for (let i = 0; i < p.count; i++) parts[i] = partOf(p.getX(i), p.getY(i));
+  return parts;
+}

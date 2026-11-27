@@ -7,7 +7,7 @@ import type { CatalogItem, Slot, Swatch } from "../data";
 import { findItem } from "../look";
 import type { Outfit } from "../store";
 import type { BodyModel } from "./body";
-import { ease, loft, slice, smooth, type Ring } from "./loft";
+import { ease, frontOf, loft, radiusAt, slice, smooth, type Ring } from "./loft";
 
 export type GarmentSpec = {
   slot: Slot;
@@ -23,6 +23,8 @@ export type Piece = {
   color: string;
   pattern?: "rayas";
   kind: "fabric" | "button";
+  /** La tela se balancea al girar (faldas, vestidos, faldones del saco). */
+  sway?: boolean;
 };
 
 /** Traduce el look del closet a prendas 3D, en orden de abajo hacia arriba. */
@@ -53,12 +55,30 @@ const withGap = (rings: Ring[], from: number, to: number, max: number, below?: {
 
 /** Falda/faldón bajo la cadera, que rodea ambas piernas. */
 const skirtRings = (b: BodyModel, hem: number, flare: number, e: number, mid?: number): Ring[] => {
-  const Y = (f: number) => f * b.h;
-  const r: Ring[] = [{ y: hem, a: b.hip.a * flare + e, b: b.hip.b * (0.9 + flare * 0.25) + e, z: -0.008 }];
+  const Y = b.Y;
+  const keys: Ring[] = [{ y: hem, a: b.hip.a * flare + e, b: b.hip.b * (0.9 + flare * 0.25) + e, z: -0.008 }];
   if (mid !== undefined)
-    r.push({ y: lerp(hem, Y(0.48), 0.5), a: b.hip.a * mid + e, b: b.hip.b * (0.95 + mid * 0.1) + e, z: -0.009 });
-  r.push({ y: Y(0.485), a: b.hip.a + e, b: b.hip.b + e, z: -0.01 });
-  return r;
+    keys.push({ y: lerp(hem, Y(0.48), 0.5), a: b.hip.a * mid + e, b: b.hip.b * (0.95 + mid * 0.1) + e, z: -0.009 });
+  if (!b.envelope) {
+    keys.push({ y: Y(0.485), a: b.hip.a + e, b: b.hip.b + e, z: -0.01 });
+    return keys;
+  }
+  // Arriba empalma con el contorno real de la cadera, para no dejar un escalón.
+  keys.push(ease([slice(b.torso, Y(0.485), Y(0.485) + 1e-4)[0]], e)[0]);
+  // Con el maniquí real: anillos cada ~3 cm que nunca quedan dentro de las piernas (muslos, rodillas).
+  const n = Math.max(3, Math.ceil((keys[keys.length - 1].y - hem) / 0.03));
+  const out: Ring[] = [];
+  for (let i = 0; i <= n; i++) {
+    const y = lerp(hem, keys[keys.length - 1].y, i / n);
+    const base = slice(keys, y, y + 1e-4)[0];
+    const env = b.envelope(y, base.z ?? 0);
+    out.push(
+      env
+        ? { ...base, r: Array.from({ length: env.length }, (_, j) => Math.max(radiusAt(base, ((j + 0.5) / env.length) * Math.PI * 2), env[j] + e)) }
+        : base,
+    );
+  }
+  return out;
 };
 
 const sleeve = (b: BodyModel, side: 0 | 1, endY: number, e: number) =>
@@ -72,13 +92,10 @@ const button = (x: number, y: number, z: number) => {
 };
 
 /** Profundidad delantera del perfil a una altura (para apoyar botones). */
-const frontZ = (rings: Ring[], y: number) => {
-  const r = slice(rings, y, y + 0.0001)[0];
-  return (r.z ?? 0) + r.b;
-};
+const frontZ = (rings: Ring[], y: number) => frontOf(slice(rings, y, y + 0.0001)[0]);
 
 export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Piece[] {
-  const Y = (f: number) => f * b.h;
+  const Y = b.Y;
   const s = b.h / 1.65;
   const out: Piece[] = [];
   const base = { color: spec.color, pattern: spec.pattern, kind: "fabric" as const };
@@ -98,7 +115,13 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
             spec.design === "palazzo"
               ? lerp(0.08, 0.135, clamp01((below - r.y) / (below - Y(0.02)))) * s
               : 0.062 * s;
-          return { ...r, a: Math.max(r.a, min), b: Math.max(r.b, min * 1.02), z: (r.z ?? 0) * 0.5 };
+          return {
+            ...r,
+            a: Math.max(r.a, min),
+            b: Math.max(r.b, min * 1.02),
+            r: r.r?.map((v) => Math.max(v, min)),
+            z: r.z,
+          };
         });
         rings.unshift({ ...rings[0], y: Y(0.012) });
         add(`leg${i}`, loft(rings));
@@ -108,7 +131,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
       const rings = skirtRings(b, Y(0.3), lapiz ? 0.9 : 1.5, e, lapiz ? 0.98 : 1.2).concat(
         ease(slice(b.torso, Y(0.5), Y(0.635)), e),
       );
-      add("skirt", loft(smooth(rings, 3)));
+      add("skirt", loft(smooth(rings, 3)), { sway: true });
     }
   }
 
@@ -145,7 +168,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
       ease(slice(b.torso, Y(0.5), Y(0.826)), e),
     );
     rings = cruzado ? withGap(rings, Y(0.68), Y(0.826), 1.15) : withGap(rings, Y(0.79), Y(0.826), 1.1);
-    add("body", loft(smooth(rings, 2)));
+    add("body", loft(smooth(rings, 2)), { sway: true });
     [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, Y(0.735), e + 0.005))));
     if (cruzado)
       add(
@@ -177,7 +200,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
       hem: Y(d.hem),
       max: d.low,
     });
-    add("body", loft(smooth(rings, 2)));
+    add("body", loft(smooth(rings, 2)), { sway: true });
     if (spec.design !== "chaleco") {
       const end = spec.sleeve === "tres-cuartos" ? Y(0.565) : Y(0.493);
       [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e * 0.7 + 0.008))));

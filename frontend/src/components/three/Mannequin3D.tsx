@@ -1,14 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ContactShadows, Environment, Lightformer } from "@react-three/drei";
+import { ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import type { CatalogItem, Measures, Swatch } from "@/lib/data";
 import type { Outfit } from "@/lib/store";
-import { bodyModel, type BodyModel } from "@/lib/three/body";
+import { classifyParts, deformMannequin, mannequinBody } from "@/lib/three/mannequin";
 import { garmentPieces, resolveOutfit, type Piece } from "@/lib/three/garments";
-import { loft } from "@/lib/three/loft";
 import { stripes, weaveNormal } from "@/lib/three/textures";
 
 export type Finish = "blanco" | "piel" | "negro";
@@ -28,45 +27,53 @@ type Props = {
   label: string;
 };
 
-/* ---------- Maniquí ---------- */
+/* ---------- Maniquí (modelo real, deformado a las medidas) ---------- */
 
-function useBodyGeometries(b: BodyModel) {
-  const geos = useMemo(() => {
-    const head = new THREE.SphereGeometry(b.head.r, 40, 28);
-    head.scale(0.82, 1.12, 0.95);
-    head.translate(0, b.head.y, 0.006);
-    const feet = b.feet.map((f) => {
-      const g = new THREE.SphereGeometry(0.05, 24, 16);
-      g.scale(0.62, 0.42, 1.85);
-      g.translate(f.x, f.y + 0.004, f.z);
-      return g;
+const MODEL = "/models/mannequin.glb";
+
+function MannequinBody({ measures, color }: { measures: Measures; color: string }) {
+  const { scene } = useGLTF(MODEL, false);
+  const base = useMemo(() => {
+    let geo: THREE.BufferGeometry | null = null;
+    scene.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !geo) geo = (o as THREE.Mesh).geometry;
     });
-    return [
-      loft(b.torso, { capTop: true }),
-      ...b.legs.map((l) => loft(l, { capBottom: true })),
-      ...b.arms.map((a) => loft(a, { capBottom: true })),
-      head,
-      ...feet,
-    ];
-  }, [b]);
-  useEffect(() => () => geos.forEach((g) => g.dispose()), [geos]);
-  return geos;
-}
-
-function MannequinBody({ body, color }: { body: BodyModel; color: string }) {
-  const geos = useBodyGeometries(body);
+    return geo as unknown as THREE.BufferGeometry;
+  }, [scene]);
+  const parts = useMemo(() => classifyParts(base), [base]);
+  const geometry = useMemo(() => deformMannequin(base, parts, measures), [base, parts, measures]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <group>
-      {geos.map((g, i) => (
-        <mesh key={i} geometry={g} castShadow receiveShadow>
-          <meshPhysicalMaterial color={color} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.5} side={THREE.DoubleSide} />
-        </mesh>
-      ))}
-    </group>
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshPhysicalMaterial color={color} roughness={0.42} clearcoat={0.35} clearcoatRoughness={0.5} />
+    </mesh>
   );
 }
+useGLTF.preload(MODEL, false);
 
 /* ---------- Prendas ---------- */
+
+/** Balanceo compartido: ángulo de retraso del ruedo respecto del giro (radianes). */
+type Swing = { uSwing: { value: number }; uHinge: { value: number }; uLen: { value: number } };
+/** Uniforms del balanceo (hay un solo maniquí en pantalla a la vez). */
+const SWING: Swing = { uSwing: { value: 0 }, uHinge: { value: 0 }, uLen: { value: 1 } };
+
+/** Inyecta el balanceo en el shader: bajo la cadera, la tela se queda atrás al girar y se abre un poco. */
+function swayShader(shader: THREE.WebGLProgramParametersWithUniforms) {
+  Object.assign(shader.uniforms, SWING);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uSwing; uniform float uHinge; uniform float uLen;")
+      .replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        float w = clamp((uHinge - transformed.y) / uLen, 0.0, 1.0);
+        w = w * w;
+        float ang = uSwing * w;
+        float cs = cos(ang), sn = sin(ang);
+        transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
+        transformed.xz *= 1.0 + abs(uSwing) * 0.45 * w;`,
+      );
+}
 
 function GarmentMesh({ piece }: { piece: Piece }) {
   const normal = useMemo(() => weaveNormal(), []);
@@ -81,6 +88,7 @@ function GarmentMesh({ piece }: { piece: Piece }) {
   return (
     <mesh geometry={piece.geometry} castShadow receiveShadow>
       <meshPhysicalMaterial
+        key={piece.sway ? "sway" : "static"}
         color={map ? "#ffffff" : piece.color}
         map={map}
         roughness={0.82}
@@ -90,6 +98,8 @@ function GarmentMesh({ piece }: { piece: Piece }) {
         normalMap={normal}
         normalScale={new THREE.Vector2(0.18, 0.18)}
         side={THREE.DoubleSide}
+        onBeforeCompile={piece.sway ? swayShader : undefined}
+        customProgramCacheKey={piece.sway ? () => "lliw-sway" : undefined}
       />
     </mesh>
   );
@@ -101,14 +111,29 @@ function Turntable({ angle, children }: { angle: number; children: React.ReactNo
   const ref = useRef<THREE.Group>(null);
   // Ángulo continuo: de 359° a 1° gira 2°, no una vuelta entera hacia atrás.
   const cont = useRef({ last: angle, value: angle });
-  useFrame((_, dt) => {
+  // Resorte del balanceo: la tela sigue al giro con retraso y oscila hasta asentarse.
+  const spring = useRef({ pos: 0, vel: 0 });
+  const reduce = useMemo(
+    () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    [],
+  );
+  useFrame((_, rawDt) => {
     if (!ref.current) return;
+    const dt = Math.min(rawDt, 1 / 30);
     const c = cont.current;
     if (c.last !== angle) {
       c.value += ((((angle - c.last) % 360) + 540) % 360) - 180;
       c.last = angle;
     }
-    ref.current.rotation.y = THREE.MathUtils.damp(ref.current.rotation.y, (c.value * Math.PI) / 180, 7, dt);
+    const prev = ref.current.rotation.y;
+    ref.current.rotation.y = THREE.MathUtils.damp(prev, (c.value * Math.PI) / 180, 7, dt);
+    if (reduce || dt === 0) return;
+    const angVel = (ref.current.rotation.y - prev) / dt; // rad/s
+    const { pos, vel } = spring.current;
+    const target = THREE.MathUtils.clamp(-angVel * 0.07, -0.32, 0.32);
+    const nextVel = vel + (60 * (target - pos) - 7 * vel) * dt;
+    spring.current = { pos: pos + nextVel * dt, vel: nextVel };
+    SWING.uSwing.value = spring.current.pos;
   });
   return <group ref={ref}>{children}</group>;
 }
@@ -130,7 +155,11 @@ function Framing({ h }: { h: number }) {
 }
 
 function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor }: Props) {
-  const body = useMemo(() => bodyModel(measures), [measures]);
+  const body = useMemo(() => mannequinBody(measures), [measures]);
+  useEffect(() => {
+    SWING.uHinge.value = body.Y(0.52);
+    SWING.uLen.value = body.Y(0.52) - body.Y(0.27);
+  }, [body]);
   const pieces = useMemo(
     () => resolveOutfit(outfit, catalog, palette).flatMap((spec) => garmentPieces(spec, body, ease)),
     [outfit, catalog, palette, body, ease],
@@ -162,7 +191,9 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
       </Environment>
 
       <Turntable angle={angle}>
-        <MannequinBody body={body} color={finishColor} />
+        <Suspense fallback={null}>
+          <MannequinBody measures={measures} color={finishColor} />
+        </Suspense>
         {pieces.map((p) => (
           <GarmentMesh key={p.key + p.color} piece={p} />
         ))}
