@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ImageUp, Loader2, RefreshCw, Sparkles, Trash2, Download } from "lucide-react";
+import { CircleAlert, CircleCheck, ImageUp, Loader2, RefreshCw, Sparkles, Trash2, Download } from "lucide-react";
 import { Button, Panel, btn } from "@/components/ui";
 import { BASE_CATALOG, type CatalogItem } from "@/lib/data";
 import { rankCatalog } from "@/lib/recommend";
@@ -18,6 +18,7 @@ import {
   tryOn,
   type StoredPhoto,
 } from "@/lib/tryon";
+import { checkFullBody, type BodyCheck } from "@/lib/vision";
 
 type Look = { id: string; label: string; thumb: string; garments: CatalogItem[]; ranked: { score: number; reasons: string[] } };
 type Filter = "todo" | "bz" | "bt" | "cj";
@@ -65,6 +66,7 @@ export function PhotoTryOn() {
   const [error, setError] = useState("");
   const [filter, setFilter] = useState<Filter>("todo");
   const [compare, setCompare] = useState(false);
+  const [bodyCheck, setBodyCheck] = useState<BodyCheck | "checking" | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const photoRef = useRef<HTMLDivElement>(null);
 
@@ -85,6 +87,18 @@ export function PhotoTryOn() {
   );
   const hasProfile = !!(season || silhouette);
 
+  /** Revisa con MediaPipe que la foto sea de cuerpo entero (avisa, no bloquea). */
+  const runBodyCheck = async (blob: Blob) => {
+    setBodyCheck("checking");
+    try {
+      const bmp = await createImageBitmap(blob);
+      setBodyCheck(await checkFullBody(bmp));
+      bmp.close();
+    } catch {
+      setBodyCheck(null); // sin MediaPipe, seguimos sin la revisión
+    }
+  };
+
   // Recupera la foto y los looks ya generados.
   useEffect(() => {
     void (async () => {
@@ -92,6 +106,7 @@ export function PhotoTryOn() {
       if (p) {
         setPhoto(p);
         setConsent(true);
+        void runBodyCheck(p.blob);
         const prev = await loadResults(p.id);
         setResults(Object.fromEntries(prev.map((r) => [r.lookId, URL.createObjectURL(r.blob)])));
       }
@@ -107,6 +122,7 @@ export function PhotoTryOn() {
       const blob = await shrinkPhoto(f);
       const p = await savePhoto(blob);
       setPhoto(p);
+      void runBodyCheck(p.blob);
       setResults({});
       setActive(null);
     } catch {
@@ -121,6 +137,7 @@ export function PhotoTryOn() {
     setResults({});
     setActive(null);
     setPending(null);
+    setBodyCheck(null);
   };
 
   const wear = async (look: Look) => {
@@ -269,6 +286,32 @@ export function PhotoTryOn() {
             <Trash2 aria-hidden size={16} /> Borrar mi foto
           </Button>
         </div>
+        {bodyCheck && (
+          <p
+            aria-live="polite"
+            className={`mt-3 flex items-start gap-2 rounded-xl px-4 py-3 text-sm ${
+              bodyCheck === "checking" ? "bg-card text-mute" : bodyCheck.ok ? "bg-card text-ok" : "bg-blush text-warn"
+            }`}
+          >
+            {bodyCheck === "checking" ? (
+              <>
+                <Loader2 aria-hidden size={17} className="mt-0.5 shrink-0 animate-spin" /> Revisando tu foto…
+              </>
+            ) : (
+              <>
+                {bodyCheck.ok ? (
+                  <CircleCheck aria-hidden size={17} className="mt-0.5 shrink-0" />
+                ) : (
+                  <CircleAlert aria-hidden size={17} className="mt-0.5 shrink-0" />
+                )}
+                <span>
+                  {bodyCheck.message}
+                  {!bodyCheck.ok && " Puedes probar igual, pero el resultado será menos fiel."}
+                </span>
+              </>
+            )}
+          </p>
+        )}
         {error && (
           <p role="alert" className="mt-3 rounded-xl bg-blush px-4 py-3 text-sm text-bad">
             {error}

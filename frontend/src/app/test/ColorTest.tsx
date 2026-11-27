@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, CircleAlert, ImageUp, RotateCcw, X } from "lucide-react";
+import { Camera, Check, CircleAlert, ImageUp, Loader2, RotateCcw, X } from "lucide-react";
 import { Button, ButtonLink, Label, Panel } from "@/components/ui";
 import { HAIR_OPTIONS, SEASONS } from "@/lib/data";
-import { analyzeFace, classify, drawCover, type Analysis } from "@/lib/color";
+import { analyzeFace, drawCover, type Analysis } from "@/lib/color";
+import { analyzeMesh, classifySeason } from "@/lib/color-mesh";
+import { faceLandmarker } from "@/lib/vision";
 import { useLliw } from "@/lib/store";
 
 type Stage = "idle" | "camera" | "photo";
@@ -26,6 +28,7 @@ export function ColorTest() {
   const [metal, setMetal] = useState(0);
   const [hair, setHair] = useState(HAIR_OPTIONS[0].hex);
   const [showResult, setShowResult] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -41,9 +44,20 @@ export function ColorTest() {
 
   const ctx = () => canvasRef.current!.getContext("2d", { willReadFrequently: true })!;
 
-  const run = () => {
-    setAnalysis(analyzeFace(ctx()));
+  /** Analiza con la malla facial de MediaPipe; si no carga (sin WebGL/WASM), usa el óvalo. */
+  const run = async () => {
     setShowResult(false);
+    setAnalysis(null);
+    setAnalyzing(true);
+    try {
+      const fl = await faceLandmarker();
+      const res = fl.detect(canvasRef.current!);
+      setAnalysis(analyzeMesh(ctx(), res.faceLandmarks));
+    } catch {
+      setAnalysis(analyzeFace(ctx()));
+    } finally {
+      setAnalyzing(false);
+    }
   };
 
   const openCamera = async () => {
@@ -93,7 +107,7 @@ export function ColorTest() {
 
   const finish = () => {
     if (!analysis?.skin) return;
-    const r = classify(analysis.skin, vein, metal);
+    const r = classifySeason(analysis.skin, vein, metal, hair, analysis.eye);
     setResult(r.season, r.result, hair);
     setShowResult(true);
     requestAnimationFrame(() => resultRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -122,7 +136,11 @@ export function ColorTest() {
             <input
               type="checkbox"
               checked={consent}
-              onChange={(e) => setConsent(e.target.checked)}
+              onChange={(e) => {
+                setConsent(e.target.checked);
+                // Precarga el modelo mientras se toma la foto.
+                if (e.target.checked) faceLandmarker().catch(() => {});
+              }}
               className="mt-1 size-4 shrink-0"
             />
             <span>
@@ -172,11 +190,32 @@ export function ColorTest() {
               Tu cámara o tu foto aparecerán aquí.
             </p>
           )}
-          {/* Óvalo guía: misma zona que analiza el algoritmo. */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute top-[14%] left-1/2 h-[66%] w-[48%] -translate-x-1/2 rounded-[50%] border-2 border-dashed border-white/80 shadow-[0_0_0_999px_#0000004d]"
-          />
+          {analysis?.spots?.length ? (
+            /* Zonas donde se midió la piel, sobre la foto (mismo marco 480×640 que el lienzo). */
+            <svg
+              viewBox="0 0 480 640"
+              preserveAspectRatio="xMidYMid slice"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+              aria-hidden
+            >
+              {analysis.spots.map((p, i) => (
+                <circle key={i} cx={p.x} cy={p.y} r={p.r + 3} fill={p.hex} stroke="#fff" strokeWidth={2} />
+              ))}
+            </svg>
+          ) : (
+            /* Óvalo guía para encuadrar el rostro. */
+            <div
+              aria-hidden
+              className="pointer-events-none absolute top-[14%] left-1/2 h-[66%] w-[48%] -translate-x-1/2 rounded-[50%] border-2 border-dashed border-white/80 shadow-[0_0_0_999px_#0000004d]"
+            />
+          )}
+          {analyzing && (
+            <div role="status" className="absolute inset-x-0 top-4 flex justify-center">
+              <span className="inline-flex items-center gap-2 rounded-full bg-card/90 px-4 py-1.5 text-sm shadow-sm">
+                <Loader2 aria-hidden size={16} className="animate-spin text-wine" /> Buscando tu rostro…
+              </span>
+            </div>
+          )}
           {stage !== "idle" && (
             <div className="absolute inset-x-0 bottom-4 flex justify-center gap-2">
               {stage === "camera" && (
@@ -196,6 +235,12 @@ export function ColorTest() {
         {analysis && (
           <Panel>
             <h2 className="text-xl">Control de calidad</h2>
+            {analysis.method === "malla" && analysis.spots?.length ? (
+              <p className="mt-1 text-sm text-mute">
+                Medimos tu piel en {analysis.spots.length} puntos de las mejillas y la frente (los círculos sobre tu
+                foto), lejos de cejas, labios y sombras.
+              </p>
+            ) : null}
             <ul className="mt-3 space-y-2">
               {analysis.checks.map((c) => {
                 const Icon = c.level === 0 ? Check : c.level === 1 ? CircleAlert : X;
@@ -276,14 +321,14 @@ export function SeasonResult() {
             <p className="text-sm text-mute">Tono de piel detectado</p>
             <p className="tabular text-lg font-medium">{skin.hex.toUpperCase()}</p>
             <p className="text-sm text-mute">
-              L* {skin.L.toFixed(0)} · piel {skin.depth} · subtono {skin.undertone}
+              L* {skin.L.toFixed(0)} · piel {skin.depth} · subtono {skin.undertone}{skin.contrast ? ` · contraste ${skin.contrast}` : ""}
             </p>
           </div>
         </div>
         <div>
           <h2 className="text-[clamp(2rem,4.5vw,3rem)]">Tu paleta es {season}</h2>
           <p className="mt-1 text-mute">
-            Subtono {skin.undertone}, piel {skin.depth}. Te favorece el {P.metal}.
+            Subtono {skin.undertone}, piel {skin.depth}{skin.contrast ? `, contraste ${skin.contrast}` : ""}. Te favorece el {P.metal}.
           </p>
         </div>
       </div>
@@ -311,7 +356,7 @@ export function SeasonResult() {
           </ButtonLink>
         </div>
         <p className="mt-6 max-w-[70ch] text-sm text-mute">
-          Estimación calculada de tu foto (mediana de los píxeles de piel del rostro) y tus respuestas; la luz de
+          Estimación calculada de tu foto (mediana de la piel en mejillas y frente, contraste con cabello y ojos) y tus respuestas; la luz de
           la foto la afecta. Tu asesora Lliw la confirma en el taller con luz controlada y telas reales.
         </p>
       </div>

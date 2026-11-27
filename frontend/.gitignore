@@ -41,3 +41,6 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# Runtime de MediaPipe (se copia desde node_modules en predev/prebuild)
+/public/mediapipe/wasm

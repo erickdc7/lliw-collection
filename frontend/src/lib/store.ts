@@ -22,6 +22,8 @@ export type SkinResult = {
   L: number;
   depth: string;
   undertone: "cálido" | "frío" | "neutro";
+  /** Contraste entre piel, cabello y ojos. */
+  contrast?: "alto" | "medio" | "bajo";
 };
 
 export const DEFAULT_OUTFIT: Outfit = {

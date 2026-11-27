@@ -2,11 +2,20 @@
  * Colorimetría en el navegador: control de calidad de la foto, tono de piel
  * (mediana de píxeles de piel del rostro) y estación. La foto nunca sale del equipo.
  */
-import type { SeasonName } from "./data";
-import type { SkinResult } from "./store";
 
 export type Check = { level: 0 | 1 | 2; text: string };
-export type Analysis = { checks: Check[]; ok: boolean; skin: { lab: [number, number, number]; hex: string } | null };
+export type Lab = [number, number, number];
+export type Sample = { lab: Lab; hex: string };
+export type Analysis = {
+  checks: Check[];
+  ok: boolean;
+  skin: Sample | null;
+  /** Color de ojos (iris), si se detectó el rostro con MediaPipe. */
+  eye?: Sample | null;
+  /** Zonas medidas, en píxeles del lienzo 480×640, para dibujarlas sobre la foto. */
+  spots?: { x: number; y: number; r: number; hex: string; zone: string }[];
+  method: "malla" | "ovalo";
+};
 
 export function toLab(r: number, g: number, b: number): [number, number, number] {
   const f = (c: number) => {
@@ -94,7 +103,7 @@ export function analyzeFace(ctx: CanvasRenderingContext2D): Analysis {
   else add(0, "Iluminación uniforme.");
 
   const ok = !checks.some((c) => c.level === 2);
-  if (!ok) return { checks, ok, skin: null };
+  if (!ok) return { checks, ok, skin: null, method: "ovalo" };
   const rgb = [med(px[0]), med(px[1]), med(px[2])] as const;
   return {
     checks,
@@ -103,22 +112,6 @@ export function analyzeFace(ctx: CanvasRenderingContext2D): Analysis {
       lab: toLab(rgb[0], rgb[1], rgb[2]),
       hex: "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""),
     },
+    method: "ovalo",
   };
-}
-
-/** Estación a partir del color de piel y las respuestas (venas: -1 frío / 1 cálido; metal igual). */
-export function classify(
-  skin: { lab: [number, number, number]; hex: string },
-  vein: number,
-  metal: number,
-): { season: SeasonName; result: SkinResult } {
-  const [L, a, b] = skin.lab;
-  const hue = (Math.atan2(b, a) * 180) / Math.PI;
-  const score = (hue - 55) / 4 + vein + metal;
-  const light = L >= 58;
-  const season: SeasonName =
-    score >= 1 ? (light ? "Primavera" : "Otoño") : score <= -1 ? (light ? "Verano" : "Invierno") : light ? "Verano" : "Otoño";
-  const undertone = score >= 1 ? "cálido" : score <= -1 ? "frío" : "neutro";
-  const depth = L >= 72 ? "muy clara" : L >= 64 ? "clara" : L >= 55 ? "media" : L >= 45 ? "media oscura" : "profunda";
-  return { season, result: { hex: skin.hex, L, depth, undertone } };
 }
