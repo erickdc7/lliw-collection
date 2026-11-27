@@ -9,6 +9,7 @@
  */
 import * as THREE from "three";
 import profile from "@/data/mannequin-profile.json";
+import relojRef from "@/data/silhouettes/reloj.json";
 import type { Measures, SilhouetteKey } from "../data";
 import type { BodyModel } from "./body";
 import { lerpRing, radiusAt, smooth, type Ring } from "./loft";
@@ -133,6 +134,123 @@ const BASE = {
   hip: circ(at(TORSO, F.crotch * H0 + 0.01).a, at(TORSO, F.crotch * H0 + 0.01).b),
 };
 
+/* ---------- Siluetas desde imágenes de referencia ---------- */
+
+/**
+ * Perfiles medidos de hojas de referencia (frente y perfil) con scripts/extract-silhouette.py.
+ * De cada altura salen tres curvas respecto del maniquí: ancho (kx), profundidad delantera (kzF) y
+ * trasera (kzB), más el grosor de las piernas (kLeg). Se suavizan para que el cuerpo no tenga
+ * escalones y luego se ajustan a las medidas exactas de la silueta.
+ */
+type RefRow = { f: number; a?: number; front?: number; back?: number; legA?: number };
+const REF_ROWS: Partial<Record<SilhouetteKey, RefRow[]>> = { reloj: relojRef.rows as RefRow[] };
+const AXIS_Z = at(TORSO, F.waist * H0).z ?? 0;
+const GRID = 0.01;
+const NG = Math.round(1 / GRID) + 1;
+
+type RefCurves = { kx: number[]; kzF: number[]; kzB: number[]; kLeg: number[] };
+
+function buildCurves(rows: RefRow[]): RefCurves {
+  const avg = (f: number, key: keyof RefRow) => {
+    let sum = 0;
+    let n = 0;
+    for (const r of rows) {
+      const v = r[key];
+      if (v !== undefined && Math.abs(r.f - f) <= GRID * 0.6) {
+        sum += v;
+        n++;
+      }
+    }
+    return n ? sum / n : null;
+  };
+  const kx: (number | null)[] = [];
+  const kzF: (number | null)[] = [];
+  const kzB: (number | null)[] = [];
+  const kLeg: (number | null)[] = [];
+  for (let i = 0; i < NG; i++) {
+    const f = i * GRID;
+    const y = f * H0;
+    if (f >= F.crotch && f <= 0.87) {
+      const r = at(TORSO, y);
+      const front = (r.z ?? 0) + radiusAt(r, 0) - AXIS_Z;
+      const back = AXIS_Z - ((r.z ?? 0) - radiusAt(r, Math.PI));
+      const a = avg(f, "a");
+      const fr = avg(f, "front");
+      const bk = avg(f, "back");
+      kx.push(a !== null ? a / r.a : null);
+      kzF.push(fr !== null && front > 0.02 ? fr / front : null);
+      kzB.push(bk !== null && back > 0.02 ? bk / back : null);
+      kLeg.push(null);
+    } else if (f < F.crotch && f > 0.04) {
+      const l = at(LEGS[1], y);
+      const la = avg(f, "legA");
+      kLeg.push(la !== null ? la / l.a : null);
+      kx.push(null);
+      kzF.push(null);
+      kzB.push(null);
+    } else {
+      kx.push(null);
+      kzF.push(null);
+      kzB.push(null);
+      kLeg.push(null);
+    }
+  }
+  /** Rellena huecos, acota extremos, suaviza (gaussiana) y vuelve a 1 hacia el cuello. */
+  const finish = (arr: (number | null)[], lo: number, hi: number, radius: number) => {
+    const out = arr.map((v) => (v === null ? null : Math.min(hi, Math.max(lo, v))));
+    for (let i = 0; i < out.length; i++)
+      if (out[i] === null) {
+        let a = i - 1;
+        let b = i + 1;
+        while (a >= 0 && out[a] === null) a--;
+        while (b < out.length && out[b] === null) b++;
+        const va = a >= 0 ? out[a] : null;
+        const vb = b < out.length ? out[b] : null;
+        out[i] = va !== null && vb !== null ? va + ((vb - va) * (i - a)) / (b - a) : (va ?? vb ?? 1);
+      }
+    const v = out as number[];
+    const sm = v.map((_, i) => {
+      let sum = 0;
+      let wsum = 0;
+      for (let k = -radius * 2; k <= radius * 2; k++) {
+        const j = Math.min(v.length - 1, Math.max(0, i + k));
+        const w = Math.exp(-(k * k) / (2 * radius * radius));
+        sum += v[j] * w;
+        wsum += w;
+      }
+      return sum / wsum;
+    });
+    return sm.map((x, i) => {
+      const t = smoothstep(0.845, 0.88, i * GRID);
+      return x + (1 - x) * t;
+    });
+  };
+  return {
+    kx: finish(kx, 0.6, 1.8, 4),
+    kzF: finish(kzF, 0.5, 2.2, 4),
+    kzB: finish(kzB, 0.5, 2.2, 4),
+    kLeg: finish(kLeg, 0.6, 1.8, 4),
+  };
+}
+
+const CURVES: Partial<Record<SilhouetteKey, RefCurves>> = Object.fromEntries(
+  Object.entries(REF_ROWS).map(([k, rows]) => [k, buildCurves(rows!)]),
+);
+const sample = (arr: number[], f: number) => {
+  const x = Math.min(NG - 1, Math.max(0, f / GRID));
+  const i = Math.floor(x);
+  const t = x - i;
+  return arr[i] * (1 - t) + arr[Math.min(NG - 1, i + 1)] * t;
+};
+
+/** Contorno de torso (semiancho, semiprofundidad) a una altura con las curvas aplicadas, en m (1,65). */
+const refTorsoAt = (c: RefCurves, f: number) => {
+  const r = at(TORSO, f * H0);
+  const front = (r.z ?? 0) + radiusAt(r, 0) - AXIS_Z;
+  const back = AXIS_Z - ((r.z ?? 0) - radiusAt(r, Math.PI));
+  return { a: r.a * sample(c.kx, f), b: (front * sample(c.kzF, f) + back * sample(c.kzB, f)) / 2 };
+};
+
 /* ---------- Deformación por medidas ---------- */
 
 export type Deformer = {
@@ -164,6 +282,8 @@ const bump = (a: number, b: number, c: number, x: number) =>
   x <= a || x >= c ? 0 : x < b ? smoothstep(a, b, x) : 1 - smoothstep(b, c, x);
 
 export function deformer(m: Measures, shapeKey?: SilhouetteKey | null): Deformer {
+  const curves = shapeKey ? CURVES[shapeKey] : undefined;
+  if (curves) return refDeformer(m, curves);
   const sh = shapeKey ? SHAPES[shapeKey] : NEUTRAL;
   const s = m.H / 165;
   // Ancho relativo: medida de la clienta / medida del maniquí (ya escalado por estatura).
@@ -239,6 +359,91 @@ export function deformer(m: Measures, shapeKey?: SilhouetteKey | null): Deformer
     return [nx * s, y * s, nz * s];
   };
 
+  return { s, h: H0 * s, point };
+}
+
+/** Deformador con la forma de una hoja de referencia, ajustado a las medidas exactas. */
+function refDeformer(m: Measures, c: RefCurves): Deformer {
+  const s = m.H / 165;
+  // Corrección para que busto, cintura y cadera midan exactamente lo pedido.
+  const corrAt = (f: number, target: number) => {
+    const t = refTorsoAt(c, f);
+    return target / (circ(t.a, t.b) * s);
+  };
+  const cHip = corrAt(F.crotch + 0.006, m.C);
+  const cWaist = corrAt(F.waist, m.W);
+  const cBust = corrAt(F.bust - 0.002, m.B);
+  const corr = (fy: number) =>
+    piecewise(
+      [
+        [F.crotch, cHip],
+        [F.hip, cHip],
+        [F.waist, cWaist],
+        [F.bust, cBust],
+        [0.8, 1 + (cBust - 1) * 0.6],
+        [F.neck, 1 + (cBust - 1) * 0.2],
+        [F.neckTop, 1],
+      ],
+      fy,
+    );
+  const kxT = (fy: number) => sample(c.kx, Math.max(fy, F.crotch)) * corr(Math.max(fy, F.crotch));
+  const hipGrowth = kxT(F.crotch + 0.005);
+  const legK = (fy: number) => {
+    const base = piecewise(
+      [
+        [0, 1 + (cHip - 1) * 0.3],
+        [F.knee, 1 + (cHip - 1) * 0.5],
+        [F.crotch, cHip],
+      ],
+      fy,
+    );
+    // Arriba empalma con la cadera; abajo toma el grosor de pierna de la referencia.
+    return lerp(base * sample(c.kLeg, fy), hipGrowth, smoothstep(F.crotch - 0.06, F.crotch, fy));
+  };
+  const spread = (fy: number) => piecewise([[0, 1 + (hipGrowth - 1) * 0.5], [F.knee, 1 + (hipGrowth - 1) * 0.7], [F.crotch, hipGrowth]], fy);
+  const armF = 1 + (cBust * sample(c.kx, F.bust) - 1) * 0.4;
+
+  const point = (part: Part, x: number, y: number, z: number): [number, number, number] => {
+    const fy = y / H0;
+    let nx = x;
+    let nz = z;
+    if (part === 0) {
+      const ring = fy < 0.885 ? at(TORSO, Math.max(y, F.crotch * H0)) : { x: 0 };
+      const cx = ring.x ?? 0;
+      const k = kxT(fy);
+      const fc = Math.max(fy, F.crotch);
+      const cr = corr(fc);
+      // Por delante y por detrás crece distinto (busto/abdomen vs. glúteos), con transición suave.
+      const zRel = z - AXIS_Z;
+      const kz = lerp(sample(c.kzB, fc), sample(c.kzF, fc), smoothstep(-0.04, 0.04, zRel)) * cr;
+      nx = cx + (x - cx) * k;
+      nz = AXIS_Z + zRel * kz;
+    } else if (part <= 2) {
+      const l = at(LEGS[part - 1], y);
+      const k = legK(fy);
+      const lx = (l.x ?? 0) * spread(fy) + (x - (l.x ?? 0)) * k;
+      const lz = (l.z ?? 0) + (z - (l.z ?? 0)) * k;
+      // Junto a la entrepierna la pierna toma la misma deformación que la cadera (sin grietas).
+      const w = smoothstep(F.crotch - 0.13, F.crotch, fy);
+      const zRel = z - AXIS_Z;
+      const cr = corr(F.crotch);
+      const tz = AXIS_Z + zRel * lerp(sample(c.kzB, F.crotch), sample(c.kzF, F.crotch), smoothstep(-0.04, 0.04, zRel)) * cr;
+      nx = lerp(lx, x * kxT(F.crotch), w);
+      nz = lerp(lz, tz, w);
+    } else {
+      const a = at(ARMS[part - 3], y);
+      const cx = a.x ?? 0;
+      const fyc = Math.max(fy, F.crotch);
+      const gy = kxT(fyc);
+      const t = smoothstep(0.66, 0.745, fy);
+      const inner = Math.abs(cx) - a.a;
+      const shift = Math.sign(cx) * (gy - 1) * lerp(Math.max(inner, at(TORSO, Math.max(y, F.crotch * H0)).a), Math.abs(cx), t);
+      const k = lerp(armF, gy, t);
+      nx = cx + shift + (x - cx) * k;
+      nz = (a.z ?? 0) + (z - (a.z ?? 0)) * k;
+    }
+    return [nx * s, y * s, nz * s];
+  };
   return { s, h: H0 * s, point };
 }
 
