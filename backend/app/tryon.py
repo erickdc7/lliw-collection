@@ -1,0 +1,106 @@
+"""
+Virtual Try-On con Spaces gratuitos de Hugging Face.
+
+Se prueba cada proveedor en orden; si uno está caído o sin cuota, se pasa al
+siguiente. Las firmas se verificaron con `Client(...).view_api()`:
+
+- franciszzj/Leffa  -> /leffa_predict_vt  (upper_body, lower_body, dresses)
+- yisol/IDM-VTON    -> /tryon             (solo parte superior)
+
+(zhengchong/CatVTON estaba en RUNTIME_ERROR al revisarlo; se puede agregar
+cuando vuelva.)
+"""
+
+from __future__ import annotations
+
+import os
+import shutil
+from pathlib import Path
+from typing import Callable
+
+try:  # Usa los certificados del sistema (antivirus o proxies con TLS propio).
+    import truststore
+
+    truststore.inject_into_ssl()
+except ImportError:  # pragma: no cover
+    pass
+
+from gradio_client import Client, handle_file
+
+
+class TryOnError(RuntimeError):
+    pass
+
+
+def _token() -> str | None:
+    return os.getenv("HF_TOKEN") or None
+
+
+def _path_of(out) -> str:
+    """gradio_client devuelve una ruta o un dict con 'path'."""
+    if isinstance(out, (list, tuple)):
+        out = out[0]
+    if isinstance(out, dict):
+        out = out.get("path") or out.get("url")
+    if not out:
+        raise TryOnError("El modelo no devolvió imagen.")
+    return str(out)
+
+
+def _leffa(person: Path, garment: Path, category: str) -> str:
+    kind = {"upper": "upper_body", "lower": "lower_body", "overall": "dresses"}[category]
+    client = Client("franciszzj/Leffa", token=_token(), verbose=False)
+    out = client.predict(
+        src_image_path=handle_file(str(person)),
+        ref_image_path=handle_file(str(garment)),
+        ref_acceleration="False",
+        step=30,
+        scale=2.5,
+        seed=42,
+        vt_model_type="viton_hd" if category == "upper" else "dress_code",
+        vt_garment_type=kind,
+        vt_repaint="False",
+        api_name="/leffa_predict_vt",
+    )
+    return _path_of(out)
+
+
+def _idm(person: Path, garment: Path, category: str) -> str:
+    if category != "upper":
+        raise TryOnError("IDM-VTON solo admite prendas de la parte superior.")
+    client = Client("yisol/IDM-VTON", token=_token(), verbose=False)
+    out = client.predict(
+        dict={"background": handle_file(str(person)), "layers": [], "composite": None},
+        garm_img=handle_file(str(garment)),
+        garment_des="women's tailored garment",
+        is_checked=True,
+        is_checked_crop=False,
+        denoise_steps=30,
+        seed=42,
+        api_name="/tryon",
+    )
+    return _path_of(out)
+
+
+PROVIDERS: dict[str, Callable[[Path, Path, str], str]] = {
+    "franciszzj/Leffa": _leffa,
+    "yisol/IDM-VTON": _idm,
+}
+
+
+def run_tryon(person: Path, garment: Path, category: str) -> Path:
+    order = [s.strip() for s in os.getenv("TRYON_SPACES", ",".join(PROVIDERS)).split(",") if s.strip()]
+    errors: list[str] = []
+    for space in order:
+        fn = PROVIDERS.get(space)
+        if not fn:
+            errors.append(f"{space}: proveedor desconocido")
+            continue
+        try:
+            src = Path(fn(person, garment, category))
+            dst = person.parent / f"result{src.suffix or '.png'}"
+            shutil.copy(src, dst)
+            return dst
+        except Exception as e:  # noqa: BLE001 - se informa y se prueba el siguiente
+            errors.append(f"{space}: {type(e).__name__}: {str(e)[:160]}")
+    raise TryOnError("Ningún modelo respondió. " + " | ".join(errors))

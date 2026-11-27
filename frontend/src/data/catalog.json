@@ -1,0 +1,139 @@
+[
+  {
+    "id": "mila-negro",
+    "type": "bz",
+    "name": "Blazer largo corte princesa Mila · negro",
+    "price": 0,
+    "image": "/garments/mila-negro.webp"
+  },
+  {
+    "id": "mila-blanco",
+    "type": "bz",
+    "name": "Blazer largo corte princesa Mila · blanco",
+    "price": 0,
+    "image": "/garments/mila-blanco.webp"
+  },
+  {
+    "id": "val-perla",
+    "type": "bz",
+    "name": "Blazer sastre Valentina · perla",
+    "price": 0,
+    "image": "/garments/val-perla.webp"
+  },
+  {
+    "id": "val-plomo",
+    "type": "bz",
+    "name": "Blazer sastre Valentina · plomo",
+    "price": 0,
+    "image": "/garments/val-plomo.webp"
+  },
+  {
+    "id": "val-azul",
+    "type": "bz",
+    "name": "Blazer sastre Valentina · azul presidencial",
+    "price": 0,
+    "image": "/garments/val-azul.webp"
+  },
+  {
+    "id": "val-plata",
+    "type": "bz",
+    "name": "Blazer sastre Valentina · plomo plata",
+    "price": 0,
+    "image": "/garments/val-plata.webp"
+  },
+  {
+    "id": "silvia-celeste",
+    "type": "bz",
+    "name": "Blazer manga 3/4 Silvia · celeste",
+    "price": 0,
+    "image": "/garments/silvia-celeste.webp"
+  },
+  {
+    "id": "silvia-blanco",
+    "type": "bz",
+    "name": "Blazer manga 3/4 Silvia · blanco",
+    "price": 0,
+    "image": "/garments/silvia-blanco.webp"
+  },
+  {
+    "id": "nala-negro",
+    "type": "bt",
+    "name": "Pantalón sastre recto tiro alto Nala · negro",
+    "price": 0,
+    "image": "/garments/nala-negro.webp"
+  },
+  {
+    "id": "nala-blanco",
+    "type": "bt",
+    "name": "Pantalón sastre recto tiro alto Nala · blanco",
+    "price": 0,
+    "image": "/garments/nala-blanco.webp"
+  },
+  {
+    "id": "conj1-saco",
+    "type": "bz",
+    "name": "Conjunto gris liso · saco",
+    "price": 0,
+    "cj": "conj1",
+    "image": "/garments/conj1-saco.webp"
+  },
+  {
+    "id": "conj1-pant",
+    "type": "bt",
+    "name": "Conjunto gris liso · pantalón",
+    "price": 0,
+    "cj": "conj1",
+    "p": {
+      "y": 245,
+      "h": 250
+    },
+    "image": "/garments/conj1-pant.webp"
+  },
+  {
+    "id": "conj2-saco",
+    "type": "bz",
+    "name": "Conjunto gris rayado · saco",
+    "price": 0,
+    "cj": "conj2",
+    "image": "/garments/conj2-saco.webp"
+  },
+  {
+    "id": "conj2-pant",
+    "type": "bt",
+    "name": "Conjunto gris rayado · pantalón",
+    "price": 0,
+    "cj": "conj2",
+    "p": {
+      "y": 245,
+      "h": 250
+    },
+    "image": "/garments/conj2-pant.webp"
+  },
+  {
+    "id": "conj3-saco",
+    "type": "bz",
+    "name": "Conjunto beige rayado · saco",
+    "price": 0,
+    "cj": "conj3",
+    "image": "/garments/conj3-saco.webp"
+  },
+  {
+    "id": "conj3-pant",
+    "type": "bt",
+    "name": "Conjunto beige rayado · pantalón",
+    "price": 0,
+    "cj": "conj3",
+    "p": {
+      "y": 245,
+      "h": 250
+    },
+    "image": "/garments/conj3-pant.webp"
+  },
+  {
+    "id": "chaleco-beige",
+    "type": "bz",
+    "name": "Chaleco rayado beige",
+    "price": 0,
+    "image": "/garments/chaleco-beige.webp"
+  }
+]

@@ -1,0 +1,46 @@
+# Lliw Collection
+
+Web de sastrería femenina a medida (Trujillo, Perú): test de colorimetría, estilo y cortes según la silueta, closet virtual con recomendaciones y prueba virtual.
+
+```
+lliw-collection/
+├── frontend/   Next.js 16 + React + TypeScript + Tailwind 4 + Zustand
+├── backend/    FastAPI (Python): intermediario hacia modelos de try-on en Hugging Face
+└── .claude/    Skills de diseño (impeccable, taste-skill, hallmark, skills de Emil Kowalski)
+```
+
+No hay base de datos: lo que elige la clienta (paleta, silueta, medidas, look, código de descuento) se guarda en su navegador (IndexedDB) y sigue ahí al recargar.
+
+## Frontend
+
+```powershell
+cd frontend
+pnpm install
+pnpm dev
+```
+
+Abre http://localhost:3000. Variables opcionales en `frontend/.env.local` (ver `.env.example`).
+
+- Catálogo del taller: `frontend/src/data/catalog.json` + imágenes en `frontend/public/garments/`.
+- Paletas, diseños, siluetas y tallas: `frontend/src/lib/data.ts`.
+
+## Backend
+
+```powershell
+cd backend
+uv venv .venv
+uv pip install --python .venv -r requirements.txt
+.venv\Scripts\uvicorn app.main:app --reload --port 8000
+```
+
+- `GET /api/health`
+- `POST /api/tryon` (multipart: `person`, `garment`, `category` = `upper` | `lower` | `overall`)
+
+Usa Spaces gratuitos de Hugging Face (Leffa y, de respaldo, IDM-VTON). Con un `HF_TOKEN` gratuito en `backend/.env` hay más cuota de GPU.
+
+## Despliegue en Vercel (gratis)
+
+Dos proyectos en Vercel desde el mismo repositorio:
+
+1. **Frontend**: Root Directory `frontend`.
+2. **Backend**: Root Directory `backend` (runtime de Python, entrada `index.py`). Variables: `HF_TOKEN`, `ALLOWED_ORIGINS` con la URL del frontend.
