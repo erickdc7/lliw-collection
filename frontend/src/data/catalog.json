@@ -4,70 +4,132 @@
     "type": "bz",
     "name": "Blazer largo corte princesa Mila · negro",
     "price": 0,
-    "image": "/garments/mila-negro.webp"
+    "image": "/garments/mila-negro.webp",
+    "color": "#16130F",
+    "fits": [
+      "pera",
+      "manz",
+      "rect"
+    ]
   },
   {
     "id": "mila-blanco",
     "type": "bz",
     "name": "Blazer largo corte princesa Mila · blanco",
     "price": 0,
-    "image": "/garments/mila-blanco.webp"
+    "image": "/garments/mila-blanco.webp",
+    "color": "#F4F2EE",
+    "fits": [
+      "pera",
+      "manz",
+      "rect"
+    ]
   },
   {
     "id": "val-perla",
     "type": "bz",
     "name": "Blazer sastre Valentina · perla",
     "price": 0,
-    "image": "/garments/val-perla.webp"
+    "image": "/garments/val-perla.webp",
+    "color": "#E6E1D8",
+    "fits": [
+      "reloj",
+      "rect",
+      "inv"
+    ]
   },
   {
     "id": "val-plomo",
     "type": "bz",
     "name": "Blazer sastre Valentina · plomo",
     "price": 0,
-    "image": "/garments/val-plomo.webp"
+    "image": "/garments/val-plomo.webp",
+    "color": "#6D7076",
+    "fits": [
+      "reloj",
+      "rect",
+      "inv"
+    ]
   },
   {
     "id": "val-azul",
     "type": "bz",
     "name": "Blazer sastre Valentina · azul presidencial",
     "price": 0,
-    "image": "/garments/val-azul.webp"
+    "image": "/garments/val-azul.webp",
+    "color": "#1E2A4A",
+    "fits": [
+      "reloj",
+      "rect",
+      "inv",
+      "pera"
+    ]
   },
   {
     "id": "val-plata",
     "type": "bz",
     "name": "Blazer sastre Valentina · plomo plata",
     "price": 0,
-    "image": "/garments/val-plata.webp"
+    "image": "/garments/val-plata.webp",
+    "color": "#A9AEB5",
+    "fits": [
+      "reloj",
+      "rect",
+      "inv"
+    ]
   },
   {
     "id": "silvia-celeste",
     "type": "bz",
     "name": "Blazer manga 3/4 Silvia · celeste",
     "price": 0,
-    "image": "/garments/silvia-celeste.webp"
+    "image": "/garments/silvia-celeste.webp",
+    "color": "#AFCBE6",
+    "fits": [
+      "reloj",
+      "inv",
+      "rect"
+    ]
   },
   {
     "id": "silvia-blanco",
     "type": "bz",
     "name": "Blazer manga 3/4 Silvia · blanco",
     "price": 0,
-    "image": "/garments/silvia-blanco.webp"
+    "image": "/garments/silvia-blanco.webp",
+    "color": "#F4F2EE",
+    "fits": [
+      "reloj",
+      "inv",
+      "rect"
+    ]
   },
   {
     "id": "nala-negro",
     "type": "bt",
     "name": "Pantalón sastre recto tiro alto Nala · negro",
     "price": 0,
-    "image": "/garments/nala-negro.webp"
+    "image": "/garments/nala-negro.webp",
+    "color": "#16130F",
+    "fits": [
+      "reloj",
+      "pera",
+      "rect",
+      "manz"
+    ]
   },
   {
     "id": "nala-blanco",
     "type": "bt",
     "name": "Pantalón sastre recto tiro alto Nala · blanco",
     "price": 0,
-    "image": "/garments/nala-blanco.webp"
+    "image": "/garments/nala-blanco.webp",
+    "color": "#F4F2EE",
+    "fits": [
+      "reloj",
+      "pera",
+      "rect"
+    ]
   },
   {
     "id": "conj1-saco",
@@ -75,7 +137,15 @@
     "name": "Conjunto gris liso · saco",
     "price": 0,
     "cj": "conj1",
-    "image": "/garments/conj1-saco.webp"
+    "image": "/garments/conj1-saco.webp",
+    "color": "#8A8C90",
+    "fits": [
+      "reloj",
+      "rect",
+      "pera",
+      "manz",
+      "inv"
+    ]
   },
   {
     "id": "conj1-pant",
@@ -87,7 +157,15 @@
       "y": 245,
       "h": 250
     },
-    "image": "/garments/conj1-pant.webp"
+    "image": "/garments/conj1-pant.webp",
+    "color": "#8A8C90",
+    "fits": [
+      "reloj",
+      "rect",
+      "pera",
+      "manz",
+      "inv"
+    ]
   },
   {
     "id": "conj2-saco",
@@ -95,7 +173,13 @@
     "name": "Conjunto gris rayado · saco",
     "price": 0,
     "cj": "conj2",
-    "image": "/garments/conj2-saco.webp"
+    "image": "/garments/conj2-saco.webp",
+    "color": "#7E8086",
+    "fits": [
+      "reloj",
+      "rect",
+      "inv"
+    ]
   },
   {
     "id": "conj2-pant",
@@ -107,7 +191,13 @@
       "y": 245,
       "h": 250
     },
-    "image": "/garments/conj2-pant.webp"
+    "image": "/garments/conj2-pant.webp",
+    "color": "#7E8086",
+    "fits": [
+      "reloj",
+      "rect",
+      "inv"
+    ]
   },
   {
     "id": "conj3-saco",
@@ -115,7 +205,13 @@
     "name": "Conjunto beige rayado · saco",
     "price": 0,
     "cj": "conj3",
-    "image": "/garments/conj3-saco.webp"
+    "image": "/garments/conj3-saco.webp",
+    "color": "#CDBB9C",
+    "fits": [
+      "reloj",
+      "rect",
+      "pera"
+    ]
   },
   {
     "id": "conj3-pant",
@@ -127,13 +223,24 @@
       "y": 245,
       "h": 250
     },
-    "image": "/garments/conj3-pant.webp"
+    "image": "/garments/conj3-pant.webp",
+    "color": "#CDBB9C",
+    "fits": [
+      "reloj",
+      "rect",
+      "pera"
+    ]
   },
   {
     "id": "chaleco-beige",
     "type": "bz",
     "name": "Chaleco rayado beige",
     "price": 0,
-    "image": "/garments/chaleco-beige.webp"
+    "image": "/garments/chaleco-beige.webp",
+    "color": "#CDBB9C",
+    "fits": [
+      "rect",
+      "reloj"
+    ]
   }
 ]

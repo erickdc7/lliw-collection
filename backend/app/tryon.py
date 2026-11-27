@@ -18,6 +18,10 @@ import shutil
 from pathlib import Path
 from typing import Callable
 
+# Con SSLKEYLOGFILE definido, el OpenSSL de Python en Windows se cae
+# ("OPENSSL_Uplink ... no OPENSSL_Applink"). No lo necesitamos.
+os.environ.pop("SSLKEYLOGFILE", None)
+
 try:  # Usa los certificados del sistema (antivirus o proxies con TLS propio).
     import truststore
 

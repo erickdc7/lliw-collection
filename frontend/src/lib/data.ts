@@ -125,6 +125,10 @@ export type CatalogItem = {
   cj?: string;
   /** Ajuste vertical de la foto sobre la figura. */
   p?: { y: number; h: number };
+  /** Color dominante de la tela, para recomendar según la paleta. */
+  color?: string;
+  /** Siluetas a las que favorece el corte. */
+  fits?: SilhouetteKey[];
   /** Prenda agregada por el personal en este navegador. */
   custom?: boolean;
 };

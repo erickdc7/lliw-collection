@@ -9,14 +9,22 @@ el frontend.
 
 from __future__ import annotations
 
+import io
 import os
-import tempfile
+
+# Debe ir antes de cualquier conexión TLS: con SSLKEYLOGFILE definido, el
+# OpenSSL de Python en Windows se cae ("no OPENSSL_Applink").
+os.environ.pop("SSLKEYLOGFILE", None)
+
+import tempfile  # noqa: E402
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
+from PIL import Image, ImageOps
 
 from .tryon import TryOnError, run_tryon
 
@@ -24,6 +32,7 @@ load_dotenv()
 
 MAX_UPLOAD = 8 * 1024 * 1024  # 8 MB por imagen
 CATEGORIES = {"upper", "lower", "overall"}
+TARGET = (768, 1024)
 
 app = FastAPI(title="Lliw Collection API", version="0.1.0")
 
@@ -45,13 +54,22 @@ def health() -> dict:
 
 
 async def _save(upload: UploadFile, folder: Path, name: str) -> Path:
-    if not (upload.content_type or "").startswith("image/"):
-        raise HTTPException(400, f"«{name}» debe ser una imagen.")
+    """Normaliza la imagen como esperan los modelos: fondo blanco, proporción 3:4, 768×1024."""
     data = await upload.read()
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, f"«{name}» pesa más de 8 MB.")
-    path = folder / f"{name}{Path(upload.filename or '').suffix or '.png'}"
-    path.write_bytes(data)
+    try:
+        im = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(400, f"«{name}» no es una imagen válida.") from e
+    im = im.convert("RGBA")
+    flat = Image.new("RGB", im.size, "white")
+    flat.paste(im, mask=im.getchannel("A"))
+    canvas = Image.new("RGB", TARGET, "white")
+    fitted = ImageOps.contain(flat, TARGET, Image.Resampling.LANCZOS)
+    canvas.paste(fitted, ((TARGET[0] - fitted.width) // 2, (TARGET[1] - fitted.height) // 2))
+    path = folder / f"{name}.jpg"
+    canvas.save(path, quality=92)
     return path
 
 
@@ -67,7 +85,7 @@ async def tryon(
     person_path = await _save(person, folder, "person")
     garment_path = await _save(garment, folder, "garment")
     try:
-        result = run_tryon(person_path, garment_path, category)
+        result = await run_in_threadpool(run_tryon, person_path, garment_path, category)
     except TryOnError as e:
         raise HTTPException(502, str(e)) from e
     return FileResponse(result, media_type="image/webp" if result.suffix == ".webp" else "image/png")

@@ -36,7 +36,11 @@ uv pip install --python .venv -r requirements.txt
 - `GET /api/health`
 - `POST /api/tryon` (multipart: `person`, `garment`, `category` = `upper` | `lower` | `overall`)
 
-Usa Spaces gratuitos de Hugging Face (Leffa y, de respaldo, IDM-VTON). Con un `HF_TOKEN` gratuito en `backend/.env` hay más cuota de GPU.
+Usa Spaces gratuitos de Hugging Face (Leffa y, de respaldo, IDM-VTON). Cada prenda tarda unos 25–60 s. Con un `HF_TOKEN` gratuito en `backend/.env` hay más cuota de GPU.
+
+La pestaña **Prueba virtual → Mi foto** del frontend llama a este backend (`NEXT_PUBLIC_API_URL`). La foto y los looks generados se guardan solo en el navegador de la clienta (IndexedDB), así que repetir una prenda no gasta cuota.
+
+Antes de una demo: probar una generación el mismo día (los Spaces gratuitos pueden estar ocupados o caídos) y llevar un par de resultados descargados de respaldo.
 
 ## Despliegue en Vercel (gratis)
 
