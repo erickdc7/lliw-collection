@@ -9,6 +9,7 @@ import type { Outfit } from "@/lib/store";
 import { classifyParts, deformMannequin, mannequinBody } from "@/lib/three/mannequin";
 import { garmentPieces, resolveOutfit, type Piece } from "@/lib/three/garments";
 import { stripes, weaveNormal } from "@/lib/three/textures";
+import { loadGarmentPhoto, type GarmentPhoto } from "@/lib/three/photo";
 
 export type Finish = "blanco" | "piel" | "negro";
 export const FINISH_COLOR: Record<Exclude<Finish, "piel">, string> = { blanco: "#ECE7E3", negro: "#2B2527" };
@@ -25,6 +26,10 @@ type Props = {
   finishColor: string;
   /** Rasgos de forma de una silueta (hombros, abdomen, muslos). */
   shape?: SilhouetteKey | null;
+  /** Balanceo suave automático (vitrina de la portada). */
+  idle?: boolean;
+  /** Color de fondo de la escena. */
+  background?: string;
   className?: string;
   label: string;
 };
@@ -60,27 +65,85 @@ type Swing = { uSwing: { value: number }; uHinge: { value: number }; uLen: { val
 /** Uniforms del balanceo (hay un solo maniquí en pantalla a la vez). */
 const SWING: Swing = { uSwing: { value: 0 }, uHinge: { value: 0 }, uLen: { value: 1 } };
 
-/** Inyecta el balanceo en el shader: bajo la cadera, la tela se queda atrás al girar y se abre un poco. */
-function swayShader(shader: THREE.WebGLProgramParametersWithUniforms) {
-  Object.assign(shader.uniforms, SWING);
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nuniform float uSwing; uniform float uHinge; uniform float uLen;")
+type PhotoUniforms = { uPhoto: { value: THREE.Texture | null }; uBox: { value: THREE.Vector4 }; uRect: { value: THREE.Vector4 } };
+
+/**
+ * Modifica el shader de la tela:
+ * - balanceo: bajo la cadera, la tela se queda atrás al girar y se abre un poco;
+ * - foto: la foto real de la prenda se proyecta de frente sobre la cara delantera; costados y espalda
+ *   quedan con el color de la tela (las normales del loft miran hacia adentro, por eso el signo).
+ */
+function patchShader(shader: THREE.WebGLProgramParametersWithUniforms, sway: boolean, photo: PhotoUniforms | null) {
+  if (sway) Object.assign(shader.uniforms, SWING);
+  if (photo) Object.assign(shader.uniforms, photo);
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      "#include <common>",
+      `#include <common>
+      uniform float uSwing; uniform float uHinge; uniform float uLen;
+      varying vec3 vLocal; varying vec3 vLocalN;`,
+    )
+    .replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+      vLocal = position; vLocalN = normal;
+      ${
+        sway
+          ? `float w = clamp((uHinge - transformed.y) / uLen, 0.0, 1.0);
+      w = w * w;
+      float ang = uSwing * w;
+      float cs = cos(ang), sn = sin(ang);
+      transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
+      transformed.xz *= 1.0 + abs(uSwing) * 0.45 * w;`
+          : ""
+      }`,
+    );
+  if (photo)
+    shader.fragmentShader = shader.fragmentShader
       .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-        float w = clamp((uHinge - transformed.y) / uLen, 0.0, 1.0);
-        w = w * w;
-        float ang = uSwing * w;
-        float cs = cos(ang), sn = sin(ang);
-        transformed.xz = mat2(cs, -sn, sn, cs) * transformed.xz;
-        transformed.xz *= 1.0 + abs(uSwing) * 0.45 * w;`,
+        "#include <common>",
+        `#include <common>
+        uniform sampler2D uPhoto; uniform vec4 uBox; uniform vec4 uRect;
+        varying vec3 vLocal; varying vec3 vLocalN;`,
+      )
+      .replace(
+        "#include <map_fragment>",
+        `#include <map_fragment>
+        vec2 q = vec2((vLocal.x - uRect.x) / (uRect.y - uRect.x), (vLocal.y - uRect.z) / (uRect.w - uRect.z));
+        vec2 puv = vec2(mix(uBox.x, uBox.z, q.x), mix(uBox.y, uBox.w, q.y));
+        float inside = step(0.0, q.x) * step(q.x, 1.0) * step(0.0, q.y) * step(q.y, 1.0);
+        vec4 ph = texture2D(uPhoto, puv);
+        float front = smoothstep(0.08, 0.6, -normalize(vLocalN).z);
+        diffuseColor.rgb = mix(diffuseColor.rgb, ph.rgb, front * ph.a * inside);`,
       );
 }
 
-function GarmentMesh({ piece }: { piece: Piece }) {
+function GarmentMesh({ piece, rect }: { piece: Piece; rect?: THREE.Vector4 }) {
   const normal = useMemo(() => weaveNormal(), []);
   const map = useMemo(() => (piece.pattern === "rayas" ? stripes(piece.color) : null), [piece.pattern, piece.color]);
   const sheen = useMemo(() => new THREE.Color(piece.color).lerp(new THREE.Color("#ffffff"), 0.35), [piece.color]);
+  const [photo, setPhoto] = useState<GarmentPhoto | null>(null);
+  useEffect(() => {
+    if (!piece.image) return;
+    let alive = true;
+    loadGarmentPhoto(piece.image)
+      .then((p) => alive && setPhoto(p))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [piece.image]);
+  const usePhoto = !!(piece.image && photo && rect);
+  const uniforms = useMemo<PhotoUniforms | null>(
+    () => (usePhoto ? { uPhoto: { value: photo!.texture }, uBox: { value: photo!.box }, uRect: { value: rect! } } : null),
+    [usePhoto, photo, rect],
+  );
+  const sway = !!piece.sway;
+  const onBeforeCompile = useMemo(
+    () => (sway || uniforms ? (sh: THREE.WebGLProgramParametersWithUniforms) => patchShader(sh, sway, uniforms) : undefined),
+    [sway, uniforms],
+  );
+  const cacheKey = `lliw-${sway ? "s" : ""}${uniforms ? "p" : ""}`;
   if (piece.kind === "button")
     return (
       <mesh geometry={piece.geometry} castShadow>
@@ -90,18 +153,18 @@ function GarmentMesh({ piece }: { piece: Piece }) {
   return (
     <mesh geometry={piece.geometry} castShadow receiveShadow>
       <meshPhysicalMaterial
-        key={piece.sway ? "sway" : "static"}
+        key={cacheKey + (uniforms ? piece.image : "")}
         color={map ? "#ffffff" : piece.color}
         map={map}
-        roughness={0.82}
-        sheen={0.9}
+        roughness={0.8}
+        sheen={uniforms ? 0.5 : 0.9}
         sheenRoughness={0.55}
         sheenColor={sheen}
         normalMap={normal}
-        normalScale={new THREE.Vector2(0.18, 0.18)}
+        normalScale={new THREE.Vector2(0.14, 0.14)}
         side={THREE.DoubleSide}
-        onBeforeCompile={piece.sway ? swayShader : undefined}
-        customProgramCacheKey={piece.sway ? () => "lliw-sway" : undefined}
+        onBeforeCompile={onBeforeCompile}
+        customProgramCacheKey={() => cacheKey}
       />
     </mesh>
   );
@@ -109,7 +172,7 @@ function GarmentMesh({ piece }: { piece: Piece }) {
 
 /* ---------- Escena ---------- */
 
-function Turntable({ angle, children }: { angle: number; children: React.ReactNode }) {
+function Turntable({ angle, idle, children }: { angle: number; idle?: boolean; children: React.ReactNode }) {
   const ref = useRef<THREE.Group>(null);
   // Ángulo continuo: de 359° a 1° gira 2°, no una vuelta entera hacia atrás.
   const cont = useRef({ last: angle, value: angle });
@@ -119,7 +182,7 @@ function Turntable({ angle, children }: { angle: number; children: React.ReactNo
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     [],
   );
-  useFrame((_, rawDt) => {
+  useFrame((state, rawDt) => {
     if (!ref.current) return;
     const dt = Math.min(rawDt, 1 / 30);
     const c = cont.current;
@@ -128,7 +191,9 @@ function Turntable({ angle, children }: { angle: number; children: React.ReactNo
       c.last = angle;
     }
     const prev = ref.current.rotation.y;
-    ref.current.rotation.y = THREE.MathUtils.damp(prev, (c.value * Math.PI) / 180, 7, dt);
+    // En vitrina, un vaivén lento de ±22° muestra la prenda de frente y en tres cuartos.
+    const sway = idle && !reduce ? Math.sin(state.clock.elapsedTime * 0.45) * 0.38 : 0;
+    ref.current.rotation.y = THREE.MathUtils.damp(prev, (c.value * Math.PI) / 180 + sway, 7, dt);
     if (reduce || dt === 0) return;
     const angVel = (ref.current.rotation.y - prev) / dt; // rad/s
     const { pos, vel } = spring.current;
@@ -183,7 +248,7 @@ function StudioLights() {
   );
 }
 
-function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape }: Props) {
+function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape, idle, background }: Props) {
   const body = useMemo(() => mannequinBody(measures, shape), [measures, shape]);
   useEffect(() => {
     SWING.uHinge.value = body.Y(0.52);
@@ -194,19 +259,31 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
     [outfit, catalog, palette, body, ease],
   );
   useEffect(() => () => pieces.forEach((p) => p.geometry.dispose()), [pieces]);
+  const rects = useMemo(() => {
+    const out: Partial<Record<string, THREE.Vector4>> = {};
+    for (const slot of new Set(pieces.filter((p) => p.image).map((p) => p.slot))) {
+      const box = new THREE.Box3();
+      for (const p of pieces) if (p.slot === slot && p.kind === "fabric") {
+        p.geometry.computeBoundingBox();
+        box.union(p.geometry.boundingBox!);
+      }
+      out[slot] = new THREE.Vector4(box.min.x, box.max.x, box.min.y, box.max.y);
+    }
+    return out;
+  }, [pieces]);
 
   return (
     <>
-      <color attach="background" args={["#f4e8ea"]} />
+      <color attach="background" args={[background ?? "#f4e8ea"]} />
       <Framing h={body.h} />
       <StudioLights />
 
-      <Turntable angle={angle}>
+      <Turntable angle={angle} idle={idle}>
         <Suspense fallback={null}>
           <MannequinBody measures={measures} color={finishColor} shape={shape} />
         </Suspense>
         {pieces.map((p) => (
-          <GarmentMesh key={p.key + p.color} piece={p} />
+          <GarmentMesh key={p.key + p.color} piece={p} rect={rects[p.slot]} />
         ))}
       </Turntable>
 

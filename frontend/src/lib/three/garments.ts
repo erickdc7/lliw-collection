@@ -15,6 +15,8 @@ export type GarmentSpec = {
   color: string;
   pattern?: "rayas";
   sleeve?: "tres-cuartos";
+  /** Foto real de la prenda (catálogo): se proyecta sobre el frente. */
+  image?: string;
 };
 
 export type Piece = {
@@ -25,6 +27,9 @@ export type Piece = {
   kind: "fabric" | "button";
   /** La tela se balancea al girar (faldas, vestidos, faldones del saco). */
   sway?: boolean;
+  /** Prenda a la que pertenece (para encuadrar la foto sobre todas sus piezas). */
+  slot: Slot;
+  image?: string;
 };
 
 /** Traduce el look del closet a prendas 3D, en orden de abajo hacia arriba. */
@@ -36,7 +41,7 @@ export function resolveOutfit(o: Outfit, catalog: CatalogItem[], palette: Swatch
     const it = findItem(k, catalog);
     if (it) {
       if (!it.model3d) return [];
-      return [{ slot, color: it.color ?? "#444", ...it.model3d }];
+      return [{ slot, color: it.color ?? "#444", ...it.model3d, image: it.image }];
     }
     return [{ slot, design: k, color: palette[o[slot].c]?.hex ?? "#7B0D26" }];
   });
@@ -98,7 +103,9 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
   const Y = b.Y;
   const s = b.h / 1.65;
   const out: Piece[] = [];
-  const base = { color: spec.color, pattern: spec.pattern, kind: "fabric" as const };
+  const base = { color: spec.color, pattern: spec.pattern, kind: "fabric" as const, slot: spec.slot, image: spec.image };
+  // Con foto real, botones, lazos y cinturón ya vienen en la imagen: no se modelan aparte.
+  const trims = !spec.image;
   const add = (key: string, geometry: THREE.BufferGeometry, extra: Partial<Piece> = {}) =>
     out.push({ key: `${spec.slot}-${key}`, geometry, ...base, ...extra });
   const m = 0.55 + 0.45 * mult; // holgura elegida en la prueba
@@ -146,7 +153,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
     add("body", loft(rings));
     const end = spec.design === "basico" ? Y(0.71) : Y(0.49);
     [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e + 0.004))));
-    if (spec.design === "lazo") {
+    if (spec.design === "lazo" && trims) {
       const z = frontZ(rings, Y(0.8)) + 0.012;
       [-1, 1].forEach((side) => {
         const g = new THREE.SphereGeometry(0.026 * s, 20, 14);
@@ -170,7 +177,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
     rings = cruzado ? withGap(rings, Y(0.68), Y(0.826), 1.15) : withGap(rings, Y(0.79), Y(0.826), 1.1);
     add("body", loft(smooth(rings, 2)), { sway: true });
     [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, Y(0.735), e + 0.005))));
-    if (cruzado)
+    if (cruzado && trims)
       add(
         "belt",
         loft(ease(slice(b.torso, Y(0.612), Y(0.632)), e + 0.004)),
@@ -208,9 +215,10 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
     const btnColor = new THREE.Color(spec.color).multiplyScalar(0.45).getStyle();
     const ys = spec.design === "cruzado" ? [Y(d.btn) - 0.012, Y(d.btn) - 0.085] : [Y(d.btn) - 0.012, Y(d.btn) - 0.075];
     const xs = spec.design === "cruzado" ? [-0.042 * s, 0.042 * s] : [0];
-    ys.forEach((y, i) =>
+    if (trims)
+      ys.forEach((y, i) =>
       xs.forEach((x, j) =>
-        add(`btn${i}${j}`, button(x, y, frontZ(rings, y) + 0.003), { kind: "button", color: btnColor, pattern: undefined }),
+        add(`btn${i}${j}`, button(x, y, frontZ(rings, y) + 0.003), { kind: "button", color: btnColor, pattern: undefined, image: undefined }),
       ),
     );
   }

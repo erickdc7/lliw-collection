@@ -2,9 +2,10 @@
 
 import { motion, useReducedMotion } from "motion/react";
 import { ArrowRight } from "lucide-react";
-import { Figure } from "@/components/Figure";
+import { useState } from "react";
+import { MannequinView } from "@/components/three/MannequinView";
 import { ButtonLink } from "@/components/ui";
-import { DEFAULT_MEASURES, SEASONS } from "@/lib/data";
+import { SEASONS, type Measures } from "@/lib/data";
 import { DEFAULT_OUTFIT, type Outfit } from "@/lib/store";
 
 const HERO_LOOK: Outfit = {
@@ -14,6 +15,9 @@ const HERO_LOOK: Outfit = {
   tp: { k: "camisera", c: 7 },
 };
 
+/** Medidas de vitrina: talla S, para que el traje luzca entallado. */
+const HERO_MEASURES: Measures = { H: 168, B: 86, W: 66, C: 94 };
+
 const FAN = [
   ...SEASONS.Invierno.colors.slice(0, 3),
   ...SEASONS.Otoño.colors.slice(0, 2),
@@ -22,6 +26,7 @@ const FAN = [
 
 export function Hero() {
   const reduce = useReducedMotion();
+  const [angle, setAngle] = useState(0);
   return (
     <section className="relative overflow-hidden bg-wine text-on-wine">
       <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 pt-12 pb-16 sm:px-6 md:grid-cols-[1.05fr_0.95fr] md:pt-16 md:pb-20">
@@ -46,18 +51,24 @@ export function Hero() {
         {/* Mesa de patronaje: maniquí con un look real del catálogo, cinta métrica y muestrario. */}
         <div className="relative mx-auto w-full max-w-[440px]">
           <div className="relative overflow-hidden rounded-[22px] bg-paper shadow-[0_30px_60px_-30px_#1a0208]">
-            <div aria-hidden className="tape-v absolute top-0 bottom-0 left-0 w-7" />
-            <Figure
+            <div aria-hidden className="tape-v pointer-events-none absolute top-0 bottom-0 left-0 z-10 w-7" />
+            <MannequinView
               outfit={HERO_LOOK}
-              measures={DEFAULT_MEASURES}
-              label="Maniquí con blazer sastre Valentina azul presidencial y pantalón Nala negro"
-              className="mx-auto block h-[min(64vh,520px)] w-auto py-5"
+              measures={HERO_MEASURES}
+              shape={null}
+              angle={angle}
+              onAngle={setAngle}
+              idle
+              controls={false}
+              background="#fbf9f9"
+              label="Maniquí 3D con blazer sastre Valentina azul presidencial y pantalón Nala negro. Arrastra para girarlo."
+              className="h-[min(64vh,540px)] rounded-none bg-paper"
             />
-            <p className="absolute right-4 bottom-4 left-11 text-right text-[0.78rem] text-mute">
+            <p className="pointer-events-none absolute right-4 bottom-4 left-11 text-right text-[0.78rem] text-mute">
               Blazer Valentina · pantalón Nala
             </p>
             {/* Muestrario abierto sobre la mesa. */}
-            <div aria-hidden className="absolute bottom-10 left-14 h-32 w-8 sm:left-16">
+            <div aria-hidden className="pointer-events-none absolute bottom-10 left-14 h-32 w-8 sm:left-16">
               {FAN.map((c, i) => (
                 <motion.span
                   key={c.hex + i}

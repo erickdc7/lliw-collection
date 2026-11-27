@@ -24,6 +24,9 @@ export function MannequinView({
   onAngle,
   ease,
   shape,
+  idle,
+  background,
+  controls = true,
   className = "",
   label,
 }: {
@@ -34,6 +37,10 @@ export function MannequinView({
   ease?: number;
   /** Silueta a representar; por defecto la que eligió la clienta en Estilo. */
   shape?: SilhouetteKey | null;
+  idle?: boolean;
+  background?: string;
+  /** Mostrar el selector de acabado del maniquí. */
+  controls?: boolean;
   className?: string;
   label: string;
 }) {
@@ -60,9 +67,12 @@ export function MannequinView({
         ease={ease}
         finishColor={color}
         shape={shape === undefined ? savedShape : shape}
+        idle={idle}
+        background={background}
         label={label}
         className="h-full w-full"
       />
+      {controls && (
       <div className="absolute right-3 bottom-3 flex gap-1.5 rounded-full bg-card/90 p-1.5 shadow-sm backdrop-blur" role="group" aria-label="Acabado del maniquí">
         {options.map(([f, name, hex]) => (
           <button
@@ -79,6 +89,7 @@ export function MannequinView({
           />
         ))}
       </div>
+      )}
     </div>
   );
 }
