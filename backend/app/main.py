@@ -53,8 +53,11 @@ def health() -> dict:
     }
 
 
-async def _save(upload: UploadFile, folder: Path, name: str) -> Path:
-    """Normaliza la imagen como esperan los modelos: fondo blanco, proporción 3:4, 768×1024."""
+async def _save(upload: UploadFile, folder: Path, name: str) -> tuple[Path, tuple[int, int, int, int]]:
+    """Normaliza la imagen como esperan los modelos: fondo blanco, proporción 3:4, 768×1024.
+
+    Devuelve también la caja (x0, y0, x1, y1) donde quedó la foto original, para recortar el resultado.
+    """
     data = await upload.read()
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, f"«{name}» pesa más de 8 MB.")
@@ -67,10 +70,12 @@ async def _save(upload: UploadFile, folder: Path, name: str) -> Path:
     flat.paste(im, mask=im.getchannel("A"))
     canvas = Image.new("RGB", TARGET, "white")
     fitted = ImageOps.contain(flat, TARGET, Image.Resampling.LANCZOS)
-    canvas.paste(fitted, ((TARGET[0] - fitted.width) // 2, (TARGET[1] - fitted.height) // 2))
+    x0 = (TARGET[0] - fitted.width) // 2
+    y0 = (TARGET[1] - fitted.height) // 2
+    canvas.paste(fitted, (x0, y0))
     path = folder / f"{name}.jpg"
     canvas.save(path, quality=92)
-    return path
+    return path, (x0, y0, x0 + fitted.width, y0 + fitted.height)
 
 
 @app.post("/api/tryon")
@@ -82,8 +87,8 @@ async def tryon(
     if category not in CATEGORIES:
         raise HTTPException(400, "category debe ser upper, lower u overall.")
     folder = Path(tempfile.mkdtemp(prefix="lliw-"))
-    person_path = await _save(person, folder, "person")
-    garment_path = await _save(garment, folder, "garment")
+    person_path, box = await _save(person, folder, "person")
+    garment_path, _ = await _save(garment, folder, "garment")
     try:
         result = await run_in_threadpool(run_tryon, person_path, garment_path, category)
     except TryOnError as e:
@@ -94,4 +99,10 @@ async def tryon(
                 + ("Vuelve a intentarlo mañana." if os.getenv("HF_TOKEN") else "Con un token gratuito de Hugging Face (HF_TOKEN) hay más cuota."),
             ) from e
         raise HTTPException(502, str(e)) from e
-    return FileResponse(result, media_type="image/webp" if result.suffix == ".webp" else "image/png")
+    # Quita las franjas blancas del encaje 3:4: el resultado vuelve con el encuadre de la foto original.
+    out = Image.open(result).convert("RGB")
+    sx, sy = out.width / TARGET[0], out.height / TARGET[1]
+    out = out.crop((round(box[0] * sx), round(box[1] * sy), round(box[2] * sx), round(box[3] * sy)))
+    final = folder / "final.jpg"
+    out.save(final, quality=93)
+    return FileResponse(final, media_type="image/jpeg")
