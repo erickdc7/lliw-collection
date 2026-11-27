@@ -145,7 +145,8 @@ function Framing({ h }: { h: number }) {
     // Encuadra toda la figura con un margen, también en pantallas angostas.
     const aspect = size.width / size.height;
     const fitH = (h * 1.02) / 2 / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-    const fitW = (0.62 / aspect) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+    // Medio ancho a encuadrar: brazos incluidos, más margen (las siluetas anchas lo necesitan).
+    const fitW = (0.78 / aspect) / Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
     const d = Math.max(fitH, fitW);
     cam.position.set(0, h * 0.52, d);
     cam.lookAt(0, h * 0.49, 0);

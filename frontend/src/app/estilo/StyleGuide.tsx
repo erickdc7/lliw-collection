@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ExternalLink } from "lucide-react";
-import { Figure } from "@/components/Figure";
+import { SilhouetteIcon } from "@/components/SilhouetteIcon";
+import { MannequinView } from "@/components/three/MannequinView";
 import { Button, Label } from "@/components/ui";
 import { HEIGHTS, SILHOUETTES, type HeightKey, type SilhouetteKey } from "@/lib/data";
-import { DEFAULT_OUTFIT, useLliw, type Outfit } from "@/lib/store";
+import { useState } from "react";
+import { useLliw, type Outfit } from "@/lib/store";
 
-const BASIC: Outfit = { ...DEFAULT_OUTFIT, bz: { k: "ninguno", c: 0 }, tp: { k: "basico", c: 7 } };
+/** Estatura representativa de cada rango, para el maniquí. */
+const HEIGHT_CM: Record<HeightKey, number> = { b: 155, m: 165, a: 175 };
 
 const imageSearch = (q: string) => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
 
@@ -16,6 +19,7 @@ export function StyleGuide() {
   const router = useRouter();
   const { silhouette, height, season, setSilhouette, setHeight, setOutfit } = useLliw();
   const sil = silhouette ? SILHOUETTES[silhouette] : null;
+  const [angle, setAngle] = useState(0);
 
   const look: Outfit | null = sil
     ? { mode: "sep", bz: { k: sil.bz, c: 0 }, tp: { k: "camisera", c: 7 }, bt: { k: sil.bt, c: 6 }, dr: { k: "recto", c: 0 } }
@@ -44,13 +48,7 @@ export function StyleGuide() {
                   on ? "border-wine bg-blush text-wine-deep" : "border-line bg-card hover:border-[#cdb6bb]"
                 }`}
               >
-                <Figure
-                  tight
-                  outfit={BASIC}
-                  measures={{ H: 165, ...SILHOUETTES[k].measures }}
-                  label={`Silueta ${SILHOUETTES[k].name}`}
-                  className="h-36 w-auto sm:h-44"
-                />
+                <SilhouetteIcon shape={k} className="h-32 w-auto sm:h-40" />
                 <span className="mt-2 text-center leading-tight">{SILHOUETTES[k].name}</span>
               </button>
             );
@@ -76,15 +74,18 @@ export function StyleGuide() {
       </div>
 
       {(sil || height) && (
-        <section className="mt-10 grid gap-8 rounded-3xl border border-line bg-card p-6 sm:p-10 md:grid-cols-[minmax(0,300px)_1fr]">
+        <section className="mt-10 grid gap-8 rounded-3xl border border-line bg-card p-6 sm:p-10 md:grid-cols-[minmax(0,340px)_1fr]">
           {sil && look ? (
-            <div className="rounded-2xl bg-blush/50">
-              <Figure
+            <div>
+              <MannequinView
                 outfit={look}
-                measures={{ H: 165, ...sil.measures }}
-                label={`Look recomendado para silueta ${sil.name}`}
-                className="mx-auto block h-[420px] w-auto py-4"
+                measures={{ H: HEIGHT_CM[height ?? "m"], ...sil.measures }}
+                angle={angle}
+                onAngle={setAngle}
+                label={`Maniquí 3D con el look recomendado para silueta ${sil.name}. Arrastra para girarlo.`}
+                className="h-[460px]"
               />
+              <p className="mt-2 text-center text-xs text-mute">Arrastra para girarlo</p>
             </div>
           ) : (
             <div />
