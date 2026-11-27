@@ -86,6 +86,45 @@ const at = (rings: Ring[], y: number): Ring => {
   return rings[rings.length - 1];
 };
 
+/**
+ * Torso para la ROPA. Bajo la axila el corte separa brazos y torso; arriba los junta (hombrera).
+ * Ese cambio de golpe dejaba un escalón en hombros y espalda: aquí el contorno pasa de a poco
+ * (62 % → 74,5 % de la altura) de «solo torso» a «torso + brazos».
+ */
+const GARMENT_TORSO: Ring[] = TORSO.map((r) => {
+  const fy = r.y / H0;
+  const t = smoothstep(0.62, 0.745, fy);
+  if (t <= 0 || fy >= 0.745 || !r.r) return r;
+  const N = r.r.length;
+  const cx = r.x ?? 0;
+  const cz = r.z ?? 0;
+  const env = r.r.slice();
+  for (const arm of ARMS) {
+    if (r.y < arm[0].y || r.y > arm[arm.length - 1].y) continue;
+    const a = at(arm, r.y);
+    for (let k = 0; k < 72; k++) {
+      const th = (k / 72) * Math.PI * 2;
+      const rad = radiusAt(a, th);
+      const px = (a.x ?? 0) + rad * Math.sin(th) - cx;
+      const pz = (a.z ?? 0) + rad * Math.cos(th) - cz;
+      let ang = Math.atan2(px, pz);
+      if (ang < 0) ang += Math.PI * 2;
+      const i = Math.floor((ang / (Math.PI * 2)) * N) % N;
+      env[i] = Math.max(env[i], Math.hypot(px, pz));
+    }
+  }
+  // Entre torso y brazo el contorno se cierra con la curva más suave (sin muescas).
+  // Tres pasadas: rellena la hendidura entre espalda y brazo como lo haría la tela (sin arrugas).
+  let filled = env;
+  for (let pass = 0; pass < 3; pass++)
+    filled = filled.map((v, i) => Math.max(v, (filled[(i + N - 1) % N] + filled[(i + 1) % N]) / 2));
+  const rr = r.r.map((v, i) => v + (filled[i] - v) * t);
+  // Semiejes coherentes con el nuevo contorno (ancho a los lados, profundidad adelante/atrás).
+  const side = Math.max(rr[Math.floor(N / 4)], rr[Math.floor((3 * N) / 4)]);
+  const depth = Math.max(rr[0], rr[Math.floor(N / 2)]);
+  return { ...r, r: rr, a: Math.max(r.a, side), b: Math.max(r.b, depth) };
+});
+
 /** Contorno de una elipse (Ramanujan), en cm. */
 const circ = (a: number, b: number) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) * 100;
 const BASE = {
@@ -259,7 +298,7 @@ export function mannequinBody(m: Measures, shape?: SilhouetteKey | null): BodyMo
     for (let i = 0; i < N; i++) if (!rad[i]) rad[i] = (rad[(i + N - 1) % N] + rad[(i + 1) % N]) / 2 || Math.max(...rad);
     return { y: cy, x: cx, z: cz, a: Math.max(x1 - cx, cx - x0), b: Math.max(z1 - cz, cz - z0), r: rad };
   };
-  const torso = smooth(TORSO.map(tf(0)), 2);
+  const torso = smooth(GARMENT_TORSO.map(tf(0)), 2);
   const legs = LEGS.map((l, i) => smooth(l.map(tf((i + 1) as Part)), 2)) as [Ring[], Ring[]];
   const arms = ARMS.map((a, i) => smooth(a.map(tf((i + 3) as Part)), 2)) as [Ring[], Ring[]];
   const ringAt = (y: number) => at(torso, y);

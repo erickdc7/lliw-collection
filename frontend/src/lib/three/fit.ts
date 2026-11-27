@@ -101,7 +101,8 @@ export function fitGarment(src: THREE.BufferGeometry, body: BodyModel, target: F
       if (!w) continue;
       const y = pos.getY(i);
       const o = off[pos.getX(i) < 0 ? 0 : 1][binOf(y)];
-      const down = smoothstep(shoulderY, shoulderY - 0.2, y);
+      // Arriba la manga queda unida al torso como la hizo la IA; solo el antebrazo va a la muñeca.
+      const down = smoothstep(shoulderY - 0.1, body.Y(0.49) + 0.06, y);
       pos.setX(i, pos.getX(i) + o.dx * w * down);
       pos.setZ(i, pos.getZ(i) + o.dz * w * down);
     }
@@ -123,6 +124,27 @@ export function fitGarment(src: THREE.BufferGeometry, body: BodyModel, target: F
       pos.setZ(i, (r.z ?? 0) + dz * k);
     }
   }
+  // 4) Cuánto «mira hacia adelante» cada punto (1 frente, 0 espalda), por su posición respecto del
+  //    centro del torso o del brazo. Las normales del modelo de IA no son confiables para esto.
+  const front = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    const x = pos.getX(i);
+    let cz: number;
+    let depth: number;
+    if (wts[i] > 0.5) {
+      const arm = body.arms[x < 0 ? 0 : 1];
+      const a = ringAt(arm, Math.min(Math.max(y, arm[0].y), arm[arm.length - 1].y));
+      cz = a.z ?? 0;
+      depth = a.b + 0.02;
+    } else {
+      const t = ringAt(body.torso, Math.min(Math.max(y, body.torso[0].y), body.torso[body.torso.length - 1].y));
+      cz = t.z ?? 0;
+      depth = t.b + 0.02;
+    }
+    front[i] = smoothstep(-0.25, 0.35, (pos.getZ(i) - cz) / depth);
+  }
+  g.setAttribute("front", new THREE.BufferAttribute(front, 1));
   pos.needsUpdate = true;
   g.computeVertexNormals();
   g.computeBoundingBox();
