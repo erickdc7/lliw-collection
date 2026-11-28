@@ -24,6 +24,7 @@ export function MannequinView({
   onAngle,
   ease,
   shape,
+  fitMeasures,
   idle,
   background,
   controls = true,
@@ -37,6 +38,8 @@ export function MannequinView({
   ease?: number;
   /** Silueta a representar; por defecto la que eligió la clienta en Estilo. */
   shape?: SilhouetteKey | null;
+  /** false: la silueta con su forma tal cual, sin ajustar a medidas. */
+  fitMeasures?: boolean;
   idle?: boolean;
   background?: string;
   /** Mostrar el selector de acabado del maniquí. */
@@ -67,6 +70,7 @@ export function MannequinView({
         ease={ease}
         finishColor={color}
         shape={shape === undefined ? savedShape : shape}
+        fitMeasures={fitMeasures}
         idle={idle}
         background={background}
         label={label}

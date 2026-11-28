@@ -7,7 +7,7 @@ import type { CatalogItem, Slot, Swatch } from "../data";
 import { findItem } from "../look";
 import type { Outfit } from "../store";
 import type { BodyModel } from "./body";
-import { ease, frontOf, loft, radiusAt, slice, smooth, type Ring } from "./loft";
+import { drape, ease, frontOf, loft, radiusAt, slice, smooth, type Ring } from "./loft";
 
 export type GarmentSpec = {
   slot: Slot;
@@ -86,8 +86,27 @@ const skirtRings = (b: BodyModel, hem: number, flare: number, e: number, mid?: n
   return out;
 };
 
-const sleeve = (b: BodyModel, side: 0 | 1, endY: number, e: number) =>
-  ease(slice(b.arms[side], endY, b.h * 0.806), (r) => e + (r.y > b.h * 0.77 ? 0.004 : 0));
+/**
+ * Manga: sigue el brazo (que en el hombro ya envuelve el deltoides) y arriba se cierra en una
+ * copa redondeada que entra por debajo del cuerpo del saco, como una manga montada.
+ */
+const sleeve = (b: BodyModel, side: 0 | 1, endY: number, e: number) => {
+  const tube = ease(slice(b.arms[side], endY, b.h * 0.825), e);
+  const top = tube[tube.length - 1];
+  const inward = side === 0 ? 1 : -1; // hacia el cuello
+  const cap = [0.45, 0.8, 1].map((t) => {
+    const k = Math.cos((t * Math.PI) / 2) * 0.97 + 0.03; // de 1 a casi 0: cúpula cerrada
+    return {
+      ...top,
+      y: top.y + t * 0.03,
+      x: (top.x ?? 0) + inward * t * 0.022,
+      a: top.a * k,
+      b: top.b * k,
+      r: top.r?.map((v) => v * k),
+    };
+  });
+  return smooth(tube.concat(cap), 2);
+};
 
 const button = (x: number, y: number, z: number) => {
   const g = new THREE.CylinderGeometry(0.0085, 0.0085, 0.005, 16);
@@ -99,7 +118,11 @@ const button = (x: number, y: number, z: number) => {
 /** Profundidad delantera del perfil a una altura (para apoyar botones). */
 const frontZ = (rings: Ring[], y: number) => frontOf(slice(rings, y, y + 0.0001)[0]);
 
-export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Piece[] {
+/**
+ * `outer`: prenda que va encima (saco). La capa interior se ciñe y no modela lo que queda tapado,
+ * así nunca asoma por fuera del saco.
+ */
+export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number, outer?: GarmentSpec): Piece[] {
   const Y = b.Y;
   const s = b.h / 1.65;
   const out: Piece[] = [];
@@ -109,12 +132,20 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
   const add = (key: string, geometry: THREE.BufferGeometry, extra: Partial<Piece> = {}) =>
     out.push({ key: `${spec.slot}-${key}`, geometry, ...base, ...extra });
   const m = 0.55 + 0.45 * mult; // holgura elegida en la prueba
+  // Bajo un saco con mangas: el tronco va ceñido y las mangas solo se ven bajo la manga del saco.
+  const covered = outer?.slot === "bz" && outer.design !== "chaleco";
+  const outerCuff = outer?.sleeve === "tres-cuartos" ? Y(0.565) : Y(0.493);
+  const innerSleeve = (i: 0 | 1, end: number, e: number) => {
+    if (!covered) return add(`sleeve${i}`, loft(sleeve(b, i, end, e)));
+    if (end >= outerCuff - 0.01) return; // queda tapada por completo
+    add(`sleeve${i}`, loft(ease(slice(b.arms[i], end, outerCuff + 0.03), e)));
+  };
 
   if (spec.slot === "bt") {
     const e = 0.009 * m;
     const isPants = spec.design === "recto" || spec.design === "palazzo";
     if (isPants) {
-      add("waist", loft(ease(slice(b.torso, Y(0.456), Y(0.635)), e), { capBottom: true }));
+      add("waist", loft(drape(ease(slice(b.torso, Y(0.456), Y(0.635)), e), { drop: 1.5 }), { capBottom: true }));
       b.legs.forEach((leg, i) => {
         const rings = ease(slice(leg, Y(0.04), Y(0.49)), e).map((r) => {
           const below = Y(0.42);
@@ -135,24 +166,25 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
       });
     } else {
       const lapiz = spec.design === "lapiz";
-      const rings = skirtRings(b, Y(0.3), lapiz ? 0.9 : 1.5, e, lapiz ? 0.98 : 1.2).concat(
-        ease(slice(b.torso, Y(0.5), Y(0.635)), e),
+      const rings = drape(
+        skirtRings(b, Y(0.3), lapiz ? 0.9 : 1.5, e, lapiz ? 0.98 : 1.2).concat(ease(slice(b.torso, Y(0.5), Y(0.635)), e)),
+        { drop: 1.2 },
       );
       add("skirt", loft(smooth(rings, 3)), { sway: true });
     }
   }
 
   if (spec.slot === "tp") {
-    const e = 0.004 * m + 0.002;
+    const e = covered ? 0.002 : 0.004 * m + 0.002;
     const neck = Y(0.826);
-    let rings = ease(slice(b.torso, Y(0.585), neck), e);
+    let rings = drape(ease(slice(b.torso, Y(0.585), neck), e), { drop: 0.45 });
     if (spec.design === "camisera" || spec.design === "lazo") {
       rings = rings.concat([{ y: Y(0.848), a: 0.056 * s + e, b: 0.054 * s + e, z: 0.003, gap: 0 }]);
       rings = withGap(rings, Y(0.795), Y(0.848), spec.design === "camisera" ? 0.9 : 0.4);
     }
     add("body", loft(rings));
     const end = spec.design === "basico" ? Y(0.71) : Y(0.49);
-    [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e + 0.004))));
+    [0, 1].forEach((i) => innerSleeve(i as 0 | 1, end, e + 0.004));
     if (spec.design === "lazo" && trims) {
       const z = frontZ(rings, Y(0.8)) + 0.012;
       [-1, 1].forEach((side) => {
@@ -171,12 +203,13 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
   if (spec.slot === "dr") {
     const e = 0.007 * m + 0.002;
     const cruzado = spec.design === "cruzado";
-    let rings = skirtRings(b, Y(0.3), cruzado ? 1.22 : 1.02, e, cruzado ? 1.08 : 1.0).concat(
-      ease(slice(b.torso, Y(0.5), Y(0.826)), e),
+    let rings = drape(
+      skirtRings(b, Y(0.3), cruzado ? 1.22 : 1.02, e, cruzado ? 1.08 : 1.0).concat(ease(slice(b.torso, Y(0.5), Y(0.826)), e)),
+      { drop: cruzado ? 0.6 : 0.5 },
     );
     rings = cruzado ? withGap(rings, Y(0.68), Y(0.826), 1.15) : withGap(rings, Y(0.79), Y(0.826), 1.1);
     add("body", loft(smooth(rings, 2)), { sway: true });
-    [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, Y(0.735), e + 0.005))));
+    [0, 1].forEach((i) => innerSleeve(i as 0 | 1, Y(0.735), e + 0.005));
     if (cruzado && trims)
       add(
         "belt",
@@ -187,22 +220,30 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
 
   if (spec.slot === "bz") {
     const D: Record<string, { hem: number; e: number; btn: number; gap: number; low: number; boxy?: boolean }> = {
-      entallado: { hem: 0.5, e: 0.016, btn: 0.6, gap: 1.45, low: 0.32 },
-      cruzado: { hem: 0.485, e: 0.02, btn: 0.62, gap: 1.05, low: 0.08 },
+      entallado: { hem: 0.5, e: 0.009, btn: 0.6, gap: 1.45, low: 0.32 },
+      cruzado: { hem: 0.485, e: 0.013, btn: 0.62, gap: 1.05, low: 0.08 },
       oversize: { hem: 0.465, e: 0.04, btn: 0.62, gap: 1.5, low: 0.35, boxy: true },
-      largo: { hem: 0.4, e: 0.02, btn: 0.6, gap: 1.4, low: 0.3 },
+      largo: { hem: 0.4, e: 0.013, btn: 0.6, gap: 1.4, low: 0.3 },
       chaleco: { hem: 0.5, e: 0.011, btn: 0.58, gap: 1.75, low: 0.45 },
     };
     const d = D[spec.design] ?? D.entallado;
-    const e = d.e * m + 0.004;
+    const e = d.e * m + 0.003;
     const neck = Y(0.826);
-    let upper = ease(slice(b.torso, Y(0.5), neck), e);
+    // El saco va ENCIMA de la blusa: parte de la forma ya caída de una blusa y le suma su holgura,
+    // así ninguna capa interior puede asomar por fuera.
+    const blouseLayer = drape(ease(slice(b.torso, Y(0.5), neck), 0.009), { drop: 0.45 });
+    let upper = ease(blouseLayer, Math.max(0.004, e - 0.006));
     if (d.boxy) upper = upper.map((r) => (r.y < Y(0.76) ? { ...r, a: Math.max(r.a, b.bust.a + e), b: Math.max(r.b, b.bust.b + e * 0.8) } : r));
     const lower =
       d.hem < 0.49
         ? skirtRings(b, Y(d.hem), d.boxy ? 1.08 : 1.05, e, d.hem < 0.45 ? 1.03 : undefined)
         : [];
-    const bodyRings = lower.length ? lower.concat(upper) : ease(slice(b.torso, Y(d.hem), neck), e);
+    // Caída de la tela según el corte: entallado sigue más la cintura; oversize cae casi recto.
+    const DROP: Record<string, number> = { entallado: 0.6, cruzado: 0.5, oversize: 0.18, largo: 0.35, chaleco: 0.65 };
+    const bodyRings = drape(lower.length ? lower.concat(upper) : ease(slice(b.torso, Y(d.hem), neck), e), {
+      drop: DROP[spec.design] ?? 0.5,
+      vsmooth: 6,
+    });
     const rings = withGap(bodyRings, Y(d.btn), neck, d.gap, {
       hem: Y(d.hem),
       max: d.low,
@@ -210,7 +251,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number): Pi
     add("body", loft(smooth(rings, 2)), { sway: true });
     if (spec.design !== "chaleco") {
       const end = spec.sleeve === "tres-cuartos" ? Y(0.565) : Y(0.493);
-      [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e * 0.7 + 0.008))));
+      [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e * 0.5 + 0.006))));
     }
     const btnColor = new THREE.Color(spec.color).multiplyScalar(0.45).getStyle();
     const ys = spec.design === "cruzado" ? [Y(d.btn) - 0.012, Y(d.btn) - 0.085] : [Y(d.btn) - 0.012, Y(d.btn) - 0.075];

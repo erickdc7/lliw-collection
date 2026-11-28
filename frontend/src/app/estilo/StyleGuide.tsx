@@ -29,7 +29,7 @@ export function StyleGuide() {
   // Imágenes del maniquí 3D real para cada silueta (se renderizan una vez en el navegador).
   const [shots, setShots] = useState<Partial<Record<SilhouetteKey, string>>>({});
   const onShot = useCallback((id: string, url: string) => setShots((p) => ({ ...p, [id]: url })), []);
-  const snapItems = useMemo(() => KEYS.map((k) => ({ id: k, shape: k, measures: { H: 165, ...SILHOUETTES[k].measures } })), []);
+  const snapItems = useMemo(() => KEYS.map((k) => ({ id: k, shape: k, fit: false, measures: { H: 165, ...SILHOUETTES[k].measures } })), []);
 
   const look: Outfit | null = sil
     ? { mode: "sep", bz: { k: sil.bz, c: 0 }, tp: { k: "camisera", c: 7 }, bt: { k: sil.bt, c: 6 }, dr: { k: "recto", c: 0 } }
@@ -102,6 +102,7 @@ export function StyleGuide() {
                 angle={angle}
                 onAngle={setAngle}
                 shape={silhouette}
+                fitMeasures={false}
                 label={`Maniquí 3D con el look recomendado para silueta ${sil.name}. Arrastra para girarlo.`}
                 className="h-[460px]"
               />

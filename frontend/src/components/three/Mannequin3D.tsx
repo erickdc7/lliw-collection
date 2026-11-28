@@ -26,6 +26,8 @@ type Props = {
   finishColor: string;
   /** Rasgos de forma de una silueta (hombros, abdomen, muslos). */
   shape?: SilhouetteKey | null;
+  /** Ajustar a las medidas exactas (false: forma de la silueta tal cual). */
+  fitMeasures?: boolean;
   /** Balanceo suave automático (vitrina de la portada). */
   idle?: boolean;
   /** Color de fondo de la escena. */
@@ -38,7 +40,17 @@ type Props = {
 
 const MODEL = "/models/mannequin.glb";
 
-function MannequinBody({ measures, color, shape }: { measures: Measures; color: string; shape?: SilhouetteKey | null }) {
+function MannequinBody({
+  measures,
+  color,
+  shape,
+  fit = true,
+}: {
+  measures: Measures;
+  color: string;
+  shape?: SilhouetteKey | null;
+  fit?: boolean;
+}) {
   const { scene } = useGLTF(MODEL, false);
   const base = useMemo(() => {
     let geo: THREE.BufferGeometry | null = null;
@@ -48,7 +60,7 @@ function MannequinBody({ measures, color, shape }: { measures: Measures; color: 
     return geo as unknown as THREE.BufferGeometry;
   }, [scene]);
   const parts = useMemo(() => classifyParts(base), [base]);
-  const geometry = useMemo(() => deformMannequin(base, parts, measures, shape), [base, parts, measures, shape]);
+  const geometry = useMemo(() => deformMannequin(base, parts, measures, shape, fit), [base, parts, measures, shape, fit]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh geometry={geometry} castShadow receiveShadow>
@@ -248,14 +260,18 @@ function StudioLights() {
   );
 }
 
-function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape, idle, background }: Props) {
-  const body = useMemo(() => mannequinBody(measures, shape), [measures, shape]);
+function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape, idle, background, fitMeasures = true }: Props) {
+  const body = useMemo(() => mannequinBody(measures, shape, fitMeasures), [measures, shape, fitMeasures]);
   useEffect(() => {
     SWING.uHinge.value = body.Y(0.52);
     SWING.uLen.value = body.Y(0.52) - body.Y(0.27);
   }, [body]);
   const pieces = useMemo(
-    () => resolveOutfit(outfit, catalog, palette).flatMap((spec) => garmentPieces(spec, body, ease)),
+    () => {
+      const specs = resolveOutfit(outfit, catalog, palette);
+      const outer = specs.find((sp) => sp.slot === "bz");
+      return specs.flatMap((spec) => garmentPieces(spec, body, ease, spec.slot === "bz" ? undefined : outer));
+    },
     [outfit, catalog, palette, body, ease],
   );
   useEffect(() => () => pieces.forEach((p) => p.geometry.dispose()), [pieces]);
@@ -280,7 +296,7 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
 
       <Turntable angle={angle} idle={idle}>
         <Suspense fallback={null}>
-          <MannequinBody measures={measures} color={finishColor} shape={shape} />
+          <MannequinBody measures={measures} color={finishColor} shape={shape} fit={fitMeasures} />
         </Suspense>
         {pieces.map((p) => (
           <GarmentMesh key={p.key + p.color} piece={p} rect={rects[p.slot]} />
@@ -353,7 +369,7 @@ function Capture({ id, onDone }: { id: string; onDone: (url: string) => void }) 
   return null;
 }
 
-export type SnapshotItem = { id: string; measures: Measures; shape: SilhouetteKey };
+export type SnapshotItem = { id: string; measures: Measures; shape: SilhouetteKey; fit?: boolean };
 
 /**
  * Renderiza una vez una imagen realista (PNG transparente) del maniquí 3D por cada silueta,
@@ -393,7 +409,7 @@ export function MannequinSnapshots({
         <Framing h={current.measures.H / 100} halfWidth={0.46} />
         <StudioLights />
         <Suspense fallback={null}>
-          <MannequinBody measures={current.measures} color={color} shape={current.shape} />
+          <MannequinBody measures={current.measures} color={color} shape={current.shape} fit={current.fit ?? true} />
           <ContactShadows position={[0, 0.001, 0]} opacity={0.35} scale={1.2} blur={2.4} far={0.8} resolution={256} />
           <Capture id={current.id} onDone={done} />
         </Suspense>

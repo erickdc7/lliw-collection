@@ -108,6 +108,86 @@ export const ease = (rings: Ring[], e: number | ((r: Ring) => number)): Ring[] =
 /** Punto más adelantado del anillo (para apoyar botones). */
 export const frontOf = (r: Ring) => (r.z ?? 0) + radiusAt(r, 0);
 
+/**
+ * Caída de tela sobre un perfil del cuerpo (anillos de abajo hacia arriba).
+ * La ropa no copia cada curva del cuerpo:
+ * - puentea los huecos del contorno (entre los pechos, columna) como una tela tensa;
+ * - suaviza el contorno alrededor y en vertical (sin ondas);
+ * - desde arriba hacia abajo el radio solo puede achicarse `drop` metros por metro de altura:
+ *   bajo el busto la tela cae, no se mete (más bajo = más suelto).
+ * Nunca devuelve un radio menor que el de entrada: la tela no atraviesa el cuerpo.
+ */
+export function drape(rings: Ring[], { drop = 0.5, bridge = 3, vsmooth = 2 } = {}): Ring[] {
+  if (rings.length < 2) return rings;
+  const N = rings.find((r) => r.r)?.r?.length ?? 36;
+  const R = rings.map((r) => radii(r, N).slice());
+  const base = R.map((row) => row.slice());
+  // 1) Puentes horizontales y suavizado alrededor (solo hacia afuera).
+  for (const row of R) {
+    for (let p = 0; p < bridge; p++)
+      for (let j = 0; j < N; j++) row[j] = Math.max(row[j], (row[(j + N - 1) % N] + row[(j + 1) % N]) / 2);
+    const blur = row.map((_, j) => (row[(j + N - 1) % N] + 2 * row[j] + row[(j + 1) % N]) / 4);
+    for (let j = 0; j < N; j++) row[j] = Math.max(row[j], blur[j]);
+  }
+  // 2) Caída: de arriba hacia abajo.
+  for (let i = R.length - 2; i >= 0; i--) {
+    const dy = Math.max(0, rings[i + 1].y - rings[i].y);
+    for (let j = 0; j < N; j++) {
+      // Adelante y atrás la tela cuelga (busto, omóplatos); en los costados se ciñe al cuerpo.
+      const th = ((j + 0.5) / N) * TAU;
+      const sinT = Math.sin(th);
+      const cosT = Math.cos(th);
+      // Por detrás cae desde los omóplatos pero sigue algo más la espalda (sin joroba).
+      const backExtra = cosT < 0 ? 0.35 * cosT * cosT : 0;
+      R[i][j] = Math.max(R[i][j], R[i + 1][j] - (drop + 4 * sinT * sinT + backExtra) * dy);
+    }
+  }
+  // 3) Suavizado vertical (promedio de vecinos), sin quedar por dentro del cuerpo.
+  const V = R.map((row, i) =>
+    row.map((v, j) => {
+      let s = 0;
+      let n = 0;
+      for (let k = -vsmooth; k <= vsmooth; k++) {
+        const q = R[Math.min(R.length - 1, Math.max(0, i + k))];
+        s += q[j];
+        n++;
+      }
+      return Math.max(s / n, base[i][j] + 0.006);
+    }),
+  );
+  // Centros también suavizados en vertical (evita que la prenda serpentee).
+  // (El centro se suaviza poco: moverlo mucho haría que la tela atraviese el cuerpo.)
+  const cs = rings.map((_, i) => {
+    let x = 0;
+    let z = 0;
+    let n = 0;
+    for (let k = -1; k <= 1; k++) {
+      const q = rings[Math.min(rings.length - 1, Math.max(0, i + k))];
+      x += q.x ?? 0;
+      z += q.z ?? 0;
+      n++;
+    }
+    return { x: x / n, z: z / n };
+  });
+  return rings.map((r, i) => {
+    // Recentrar: el contorno se expresa respecto del centro suavizado.
+    const dx = (r.x ?? 0) - cs[i].x;
+    const dz = (r.z ?? 0) - cs[i].z;
+    const row = Array.from({ length: N }, (_, j) => {
+      const th = ((j + 0.5) / N) * TAU;
+      // Punto del contorno original en esa dirección, medido desde el nuevo centro (aprox.).
+      const px = dx + V[i][j] * Math.sin(th);
+      const pz = dz + V[i][j] * Math.cos(th);
+      // Desigualdad triangular: así el punto queda por fuera del contorno de entrada aunque el
+      // centro se haya movido un poco.
+      return Math.max(Math.hypot(px, pz), base[i][j] + Math.hypot(dx, dz) + 0.006);
+    });
+    const side = Math.max(row[Math.floor(N / 4)], row[Math.floor((3 * N) / 4)]);
+    const depth = Math.max(row[0], row[Math.floor(N / 2)]);
+    return { ...r, x: cs[i].x, z: cs[i].z, r: row, a: side, b: depth };
+  });
+}
+
 /** Construye la malla. `capBottom/capTop` cierran los extremos (solo si no hay abertura). */
 export function loft(
   rings: Ring[],

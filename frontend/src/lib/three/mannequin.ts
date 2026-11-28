@@ -88,43 +88,164 @@ const at = (rings: Ring[], y: number): Ring => {
 };
 
 /**
- * Torso para la ROPA. Bajo la axila el corte separa brazos y torso; arriba los junta (hombrera).
- * Ese cambio de golpe dejaba un escalón en hombros y espalda: aquí el contorno pasa de a poco
- * (62 % → 74,5 % de la altura) de «solo torso» a «torso + brazos».
+ * Torso para la ROPA, sin los brazos: como en un saco real, el cuerpo de la prenda llega hasta el
+ * hombro y la manga sube hasta arriba y se une ahí. En hombros y axilas el corte del maniquí junta
+ * brazos y torso; aquí, en los costados, el contorno se limita al centro del brazo (la manga cubre
+ * el resto), así no se forma una «capa» con un borde a la altura de las axilas.
  */
-const GARMENT_TORSO: Ring[] = TORSO.map((r) => {
+const CUT_TORSO: Ring[] = TORSO.map((r) => {
   const fy = r.y / H0;
-  const t = smoothstep(0.62, 0.745, fy);
-  if (t <= 0 || fy >= 0.745 || !r.r) return r;
+  if (fy < 0.7 || !r.r) return r;
   const N = r.r.length;
   const cx = r.x ?? 0;
+  // Distancia al centro de cada brazo a esta altura (si el brazo no llega, el más cercano).
+  const limit = ARMS.map((arm) => {
+    const a = at(arm, Math.min(Math.max(r.y, arm[0].y), arm[arm.length - 1].y));
+    return Math.abs((a.x ?? 0) - cx);
+  });
+  // 1) Direcciones cuyo contorno cae sobre un brazo: se marcan y se reemplazan por la curva del
+  //    torso que las rodea (interpolando entre las direcciones libres más cercanas).
   const cz = r.z ?? 0;
-  const env = r.r.slice();
-  for (const arm of ARMS) {
-    if (r.y < arm[0].y || r.y > arm[arm.length - 1].y) continue;
-    const a = at(arm, r.y);
-    for (let k = 0; k < 72; k++) {
-      const th = (k / 72) * Math.PI * 2;
-      const rad = radiusAt(a, th);
-      const px = (a.x ?? 0) + rad * Math.sin(th) - cx;
-      const pz = (a.z ?? 0) + rad * Math.cos(th) - cz;
-      let ang = Math.atan2(px, pz);
-      if (ang < 0) ang += Math.PI * 2;
-      const i = Math.floor((ang / (Math.PI * 2)) * N) % N;
-      env[i] = Math.max(env[i], Math.hypot(px, pz));
-    }
-  }
-  // Entre torso y brazo el contorno se cierra con la curva más suave (sin muescas).
-  // Tres pasadas: rellena la hendidura entre espalda y brazo como lo haría la tela (sin arrugas).
-  let filled = env;
-  for (let pass = 0; pass < 3; pass++)
-    filled = filled.map((v, i) => Math.max(v, (filled[(i + N - 1) % N] + filled[(i + 1) % N]) / 2));
-  const rr = r.r.map((v, i) => v + (filled[i] - v) * t);
-  // Semiejes coherentes con el nuevo contorno (ancho a los lados, profundidad adelante/atrás).
+  const armRings = ARMS.map((arm) => (r.y >= arm[0].y && r.y <= arm[arm.length - 1].y ? at(arm, r.y) : null));
+  const onArm = r.r.map((v, j) => {
+    const th = ((j + 0.5) / N) * Math.PI * 2;
+    // Solo en los costados: la espalda y el pecho son cuerpo aunque los brazos queden cerca.
+    if (Math.abs(Math.sin(th)) < 0.6) return false;
+    const px = cx + v * Math.sin(th);
+    const pz = cz + v * Math.cos(th);
+    return armRings.some((a) => {
+      if (!a) return false;
+      const rad = Math.max(a.a, a.b) * 1.0;
+      return Math.hypot(px - (a.x ?? 0), pz - (a.z ?? 0)) < rad;
+    });
+  });
+  const base = r.r.map((v, j) => {
+    if (!onArm[j]) return v;
+    let p = 1;
+    let q = 1;
+    while (p < N && onArm[(j - p + N) % N]) p++;
+    while (q < N && onArm[(j + q) % N]) q++;
+    if (p >= N) return v;
+    const vp = r.r![(j - p + N) % N];
+    const vq = r.r![(j + q) % N];
+    return vp + ((vq - vp) * p) / (p + q);
+  });
+  // 2) En los costados, como máximo hasta el centro del brazo (la manga cubre el resto).
+  const rr = base.map((v, j) => {
+    const th = ((j + 0.5) / N) * Math.PI * 2;
+    const s = Math.sin(th);
+    if (Math.abs(s) < 0.35) return v;
+    const lim = (s < 0 ? limit[0] : limit[1]) / Math.abs(s);
+    return Math.min(v, Math.max(lim, 0.04));
+  });
   const side = Math.max(rr[Math.floor(N / 4)], rr[Math.floor((3 * N) / 4)]);
   const depth = Math.max(rr[0], rr[Math.floor(N / 2)]);
-  return { ...r, r: rr, a: Math.max(r.a, side), b: Math.max(r.b, depth) };
+  return { ...r, r: rr, a: side, b: Math.max(r.b * 0.9, depth) };
 });
+
+/** Distancia desde (cx, cz) en la dirección th hasta el borde del polígono (0 si no lo corta). */
+const rayHit = (poly: [number, number][], cx: number, cz: number, th: number) => {
+  const dx = Math.sin(th);
+  const dz = Math.cos(th);
+  let best = 0;
+  for (let i = 0; i < poly.length; i++) {
+    const [x1, z1] = poly[i];
+    const [x2, z2] = poly[(i + 1) % poly.length];
+    const ex = x2 - x1;
+    const ez = z2 - z1;
+    const den = dx * ez - dz * ex;
+    if (Math.abs(den) < 1e-12) continue;
+    const t = ((x1 - cx) * ez - (z1 - cz) * ex) / den;
+    const u = ((x1 - cx) * dz - (z1 - cz) * dx) / den;
+    if (t > 0 && u >= 0 && u <= 1) best = Math.max(best, t);
+  }
+  return best;
+};
+
+/**
+ * 3) Continuidad bajo la axila: donde el corte une brazo y torso, el contorno de los costados
+ *    saltaría varios centímetros de un corte al siguiente (un «alero» en la espalda). Cada corte
+ *    solo puede abrirse un poco respecto del de abajo; lo que queda afuera lo cubre la manga.
+ */
+const GARMENT_TORSO: Ring[] = (() => {
+  // Desde donde el corte del maniquí ya no separa los brazos.
+  const joined = 0.74 * H0; // los brazos medidos llegan hasta 0,742 (ver ARMS)
+  const out: Ring[] = [];
+  for (const r of CUT_TORSO) {
+    const prev = out[out.length - 1];
+    if (!prev?.r || !r.r || r.y < joined) {
+      out.push(r);
+      continue;
+    }
+    const N = r.r.length;
+    const px = prev.x ?? 0;
+    const pz = prev.z ?? 0;
+    const poly = prev.r!.map((v, j): [number, number] => {
+      const th = ((j + 0.5) / N) * Math.PI * 2;
+      return [px + v * Math.sin(th), pz + v * Math.cos(th)];
+    });
+    const cx = r.x ?? 0;
+    const cz = r.z ?? 0;
+    const grow = 1.4 * (r.y - prev.y);
+    const rr = r.r.map((v, j) => {
+      const th = ((j + 0.5) / N) * Math.PI * 2;
+      if (Math.abs(Math.sin(th)) < 0.35) return v; // pecho y espalda: forma real
+      const below = rayHit(poly, cx, cz, th);
+      return below > 0 ? Math.min(v, below + grow) : v;
+    });
+    const side = Math.max(rr[Math.floor(N / 4)], rr[Math.floor((3 * N) / 4)]);
+    const depth = Math.max(rr[0], rr[Math.floor(N / 2)]);
+    out.push({ ...r, r: rr, a: side, b: Math.max(r.b * 0.9, depth) });
+  }
+  return out;
+})();
+
+/**
+ * Brazos para las MANGAS: en hombro y axila el corte del maniquí junta brazo y torso, y lo que se
+ * le quitó al torso de la ropa (arriba) tiene que quedar dentro de la manga. Cada anillo del brazo
+ * desde la axila se agranda hasta envolver esos puntos; si no, el hombro asoma entre saco y manga.
+ */
+const CAP = 1.25;
+const SLEEVE_ARMS: [Ring[], Ring[]] = ARMS.map((arm, side) =>
+  arm.map((a) => {
+    const fy = a.y / H0;
+    if (fy < 0.7) return a;
+    const raw = at(TORSO, a.y);
+    const cut = at(GARMENT_TORSO, a.y);
+    if (!raw.r || !cut.r) return a;
+    const cx = raw.x ?? 0;
+    const cz = raw.z ?? 0;
+    const ax = a.x ?? 0;
+    const az = a.z ?? 0;
+    const pts: [number, number][] = [];
+    for (let k = 0; k < 72; k++) {
+      const th = ((k + 0.5) / 72) * Math.PI * 2;
+      const sn = Math.sin(th);
+      if ((side === 0 ? -sn : sn) < 0.3) continue; // solo el costado de este brazo
+      const v = radiusAt(raw, th);
+      if (v <= radiusAt(cut, th) + 0.002) continue; // ya lo cubre el cuerpo del saco
+      const p: [number, number] = [cx + v * sn - ax, cz + v * Math.cos(th) - az];
+      if (Math.hypot(p[0], p[1]) > 0.08) continue; // lejos del brazo: es torso, no hombro
+      pts.push(p);
+    }
+    if (!pts.length) return a;
+    // Caja que envuelve la elipse del brazo y los puntos; luego, la elipse que contiene todo.
+    let x0 = -a.a, x1 = a.a, z0 = -a.b, z1 = a.b;
+    for (const [x, z] of pts) {
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+    }
+    const mx = (x0 + x1) / 2;
+    const mz = (z0 + z1) / 2;
+    let A = (x1 - x0) / 2;
+    let B = (z1 - z0) / 2;
+    let k = 1;
+    for (const [x, z] of pts) k = Math.max(k, Math.hypot((x - mx) / A, (z - mz) / B));
+    // Con tope: una manga montada no es un globo; lo poco que quede en la axila no se ve.
+    A = Math.min(A * k, a.a * CAP);
+    B = Math.min(B * k, a.b * CAP);
+    return { ...a, x: ax + mx, z: az + mz, a: A, b: B, r: undefined };
+  }),
+) as [Ring[], Ring[]];
 
 /** Contorno de una elipse (Ramanujan), en cm. */
 const circ = (a: number, b: number) => Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b))) * 100;
@@ -281,9 +402,13 @@ const NEUTRAL: Shape = { shoulder: 1, belly: 0, waistSide: 1, thigh: 1 };
 const bump = (a: number, b: number, c: number, x: number) =>
   x <= a || x >= c ? 0 : x < b ? smoothstep(a, b, x) : 1 - smoothstep(b, c, x);
 
-export function deformer(m: Measures, shapeKey?: SilhouetteKey | null): Deformer {
+/**
+ * `fit`: ajustar busto, cintura y cadera exactos a las medidas. Con `false` y una silueta con
+ * referencia, el maniquí queda con la forma de la imagen tal cual (vitrina de siluetas).
+ */
+export function deformer(m: Measures, shapeKey?: SilhouetteKey | null, fit = true): Deformer {
   const curves = shapeKey ? CURVES[shapeKey] : undefined;
-  if (curves) return refDeformer(m, curves);
+  if (curves) return refDeformer(m, curves, fit);
   const sh = shapeKey ? SHAPES[shapeKey] : NEUTRAL;
   const s = m.H / 165;
   // Ancho relativo: medida de la clienta / medida del maniquí (ya escalado por estatura).
@@ -363,16 +488,16 @@ export function deformer(m: Measures, shapeKey?: SilhouetteKey | null): Deformer
 }
 
 /** Deformador con la forma de una hoja de referencia, ajustado a las medidas exactas. */
-function refDeformer(m: Measures, c: RefCurves): Deformer {
+function refDeformer(m: Measures, c: RefCurves, fit: boolean): Deformer {
   const s = m.H / 165;
   // Corrección para que busto, cintura y cadera midan exactamente lo pedido.
   const corrAt = (f: number, target: number) => {
     const t = refTorsoAt(c, f);
     return target / (circ(t.a, t.b) * s);
   };
-  const cHip = corrAt(F.crotch + 0.006, m.C);
-  const cWaist = corrAt(F.waist, m.W);
-  const cBust = corrAt(F.bust - 0.002, m.B);
+  const cHip = fit ? corrAt(F.crotch + 0.006, m.C) : 1;
+  const cWaist = fit ? corrAt(F.waist, m.W) : 1;
+  const cBust = fit ? corrAt(F.bust - 0.002, m.B) : 1;
   const corr = (fy: number) =>
     piecewise(
       [
@@ -481,8 +606,8 @@ const REMAP: [number, number][] = [
   [1, 1],
 ];
 
-export function mannequinBody(m: Measures, shape?: SilhouetteKey | null): BodyModel {
-  const d = deformer(m, shape);
+export function mannequinBody(m: Measures, shape?: SilhouetteKey | null, fit = true): BodyModel {
+  const d = deformer(m, shape, fit);
   /** Deforma un anillo con la MISMA función que la malla: se deforma su contorno y se vuelve a medir. */
   const tf = (part: Part) => (r: Ring): Ring => {
     const [cx, cy, cz] = d.point(part, r.x ?? 0, r.y, r.z ?? 0);
@@ -505,7 +630,7 @@ export function mannequinBody(m: Measures, shape?: SilhouetteKey | null): BodyMo
   };
   const torso = smooth(GARMENT_TORSO.map(tf(0)), 2);
   const legs = LEGS.map((l, i) => smooth(l.map(tf((i + 1) as Part)), 2)) as [Ring[], Ring[]];
-  const arms = ARMS.map((a, i) => smooth(a.map(tf((i + 3) as Part)), 2)) as [Ring[], Ring[]];
+  const arms = SLEEVE_ARMS.map((a, i) => smooth(a.map(tf((i + 3) as Part)), 2)) as [Ring[], Ring[]];
   const ringAt = (y: number) => at(torso, y);
   const hip = ringAt(F.hip * d.h);
   const waist = ringAt(F.waist * d.h);
@@ -552,8 +677,9 @@ export function deformMannequin(
   parts: Uint8Array,
   m: Measures,
   shape?: SilhouetteKey | null,
+  fit = true,
 ) {
-  const d = deformer(m, shape);
+  const d = deformer(m, shape, fit);
   const src = base.attributes.position;
   const out = new Float32Array(src.count * 3);
   for (let i = 0; i < src.count; i++) {
