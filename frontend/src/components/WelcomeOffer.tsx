@@ -1,6 +1,8 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useId, useState } from "react";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useLliw } from "@/lib/store";
@@ -8,9 +10,31 @@ import { whatsappLink } from "@/lib/look";
 import { Button, btn } from "./ui";
 
 const DISMISS_KEY = "lliw-offer-dismissed";
+/** Si la clienta cierra el aviso, no vuelve a aparecer solo durante una semana. */
+const DISMISS_DAYS = 7;
+/** El aviso aparece solo en el inicio, cuando la clienta ya bajó más allá de la portada. */
+const SCROLL_TO_SHOW = 700;
+const OPEN_EVENT = "lliw:offer";
 
-/** Aviso de bienvenida: 10 % en el primer pedido. No bloquea la página. */
+/** Abre el aviso del 10 % desde cualquier página (p. ej. el botón «Pedir mi código» del probador). */
+export const openWelcomeOffer = () => window.dispatchEvent(new Event(OPEN_EVENT));
+
+function recentlyDismissed() {
+  try {
+    const t = Number(localStorage.getItem(DISMISS_KEY));
+    return !!t && Date.now() - t < DISMISS_DAYS * 864e5;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Aviso de bienvenida: 10 % en el primer pedido. No bloquea la página.
+ * Se abre solo en el inicio (después de la portada) y nunca interrumpe el test ni el probador:
+ * ahí se pide con un botón.
+ */
 export function WelcomeOffer() {
+  const path = usePathname();
   const hydrated = useLliw((s) => s.hydrated);
   const code = useLliw((s) => s.code);
   const setCode = useLliw((s) => s.setCode);
@@ -21,21 +45,36 @@ export function WelcomeOffer() {
   const [issued, setIssued] = useState<string | null>(null);
   const id = useId();
 
+  // Abrir a pedido, en cualquier página.
   useEffect(() => {
-    if (!hydrated || code) return;
-    let dismissed = false;
-    try {
-      dismissed = sessionStorage.getItem(DISMISS_KEY) === "1";
-    } catch {}
-    if (dismissed) return;
-    const t = setTimeout(() => setOpen(true), 1800);
-    return () => clearTimeout(t);
-  }, [hydrated, code]);
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
+
+  // Abrir solo en el inicio, al bajar más allá de la portada.
+  useEffect(() => {
+    if (path !== "/" || !hydrated || code || recentlyDismissed()) return;
+    const onScroll = () => {
+      if (window.scrollY < SCROLL_TO_SHOW) return;
+      setOpen(true);
+      window.removeEventListener("scroll", onScroll);
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [path, hydrated, code]);
+
+  // Al cambiar de página, el aviso se cierra (sin contar como descartado), salvo que muestre el código.
+  const [seenPath, setSeenPath] = useState(path);
+  if (seenPath !== path) {
+    setSeenPath(path);
+    if (!issued) setOpen(false);
+  }
 
   const close = () => {
     setOpen(false);
     try {
-      sessionStorage.setItem(DISMISS_KEY, "1");
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
     } catch {}
   };
 
@@ -62,24 +101,36 @@ export function WelcomeOffer() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           exit={{ opacity: 0, y: 16, transition: { duration: 0.18 } }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-x-3 bottom-[calc(4.6rem+env(safe-area-inset-bottom))] z-40 overflow-hidden rounded-2xl border border-line bg-card text-ink shadow-[0_24px_48px_-24px_#3a0a14] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[380px]"
+          className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid overflow-hidden rounded-[4px] border border-line bg-card text-ink shadow-[0_28px_60px_-28px_rgb(28_26_24/0.6)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[560px] sm:grid-cols-[200px_1fr]"
         >
+          {/* La tela de la que está hecho el blazer, con la prenda encima (solo desde tablet). */}
+          <div aria-hidden className="weave pinked relative hidden bg-fab-azul sm:block">
+            {/* Sombra: el blazer azul marino se apoya sobre su misma tela y, sin ella, se pierde. */}
+            <Image
+              src="/garments/catalogo/val-azul.webp"
+              alt=""
+              fill
+              sizes="200px"
+              className="object-contain p-5 drop-shadow-[0_14px_18px_rgb(0_0_0/0.55)]"
+            />
+            <span className="ref-label absolute bottom-4 left-4">Valentina, azul presidencial</span>
+          </div>
           <button
             type="button"
             onClick={close}
             aria-label="Cerrar aviso"
-            className="absolute top-3 right-3 rounded-full p-1.5 text-mute transition-colors hover:bg-blush hover:text-ink"
+            className="press absolute top-2 right-2 inline-flex size-10 items-center justify-center rounded-[3px] text-mute hover:bg-blush hover:text-ink"
           >
             <X size={18} aria-hidden />
           </button>
-          <div className="p-5 pr-10">
+          <div className="p-5 pr-12 sm:p-6 sm:pr-12">
             {!issued ? (
               <form onSubmit={submit} noValidate>
-                <h2 id={`${id}-t`} className="text-2xl text-wine">
-                  10 % en tu primer pedido
+                <h2 id={`${id}-t`} className="text-[1.9rem] leading-none text-ink">
+                  10 % en tu primera prenda
                 </h2>
                 <p className="mt-1.5 text-sm text-mute">
-                  Déjanos tu celular o correo y te damos tu código de bienvenida.
+                  Déjanos tu celular o correo y te damos tu código de bienvenida para tu primera prenda a medida.
                 </p>
                 <label htmlFor={`${id}-c`} className="mt-4 mb-1 block text-sm">
                   Celular o correo
@@ -90,16 +141,16 @@ export function WelcomeOffer() {
                   onChange={(e) => setContact(e.target.value)}
                   autoComplete="email"
                   placeholder="987 654 321 o tu@correo.com"
-                  className="w-full rounded-lg field"
+                  className="field"
                 />
                 <label className="mt-3 flex items-start gap-2.5 text-[0.82rem] leading-snug text-mute">
                   <input
                     type="checkbox"
                     checked={consent}
                     onChange={(e) => setConsent(e.target.checked)}
-                    className="mt-0.5 size-4 shrink-0 "
+                    className="mt-0.5 size-4 shrink-0"
                   />
-                  Acepto recibir mi código y novedades de Lliw Collection (Ley N.º 29733).
+                  Acepto recibir mi código y novedades de Lliw Collection. Mis datos están protegidos por la Ley N.° 29733.
                 </label>
                 <p aria-live="polite" className="mt-2 min-h-5 text-sm text-bad">
                   {error}
@@ -115,7 +166,7 @@ export function WelcomeOffer() {
               </form>
             ) : (
               <div>
-                <h2 id={`${id}-t`} className="text-2xl text-wine">
+                <h2 id={`${id}-t`} className="text-[1.9rem] leading-tight text-ink">
                   Tu código: <span className="tabular font-sans font-medium">{issued}</span>
                 </h2>
                 <p className="mt-1.5 text-sm text-mute">
@@ -130,7 +181,7 @@ export function WelcomeOffer() {
                   >
                     Guardar en WhatsApp
                   </a>
-                  <Button variant="ghost" onClick={close}>
+                  <Button variant="ghost" onClick={() => setOpen(false)}>
                     Seguir explorando
                   </Button>
                 </div>
