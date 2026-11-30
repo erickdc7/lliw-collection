@@ -2,7 +2,7 @@
 Extrae el perfil de una silueta desde una hoja de referencia (frente | perfil | espalda).
 
 Uso (con el entorno del backend, que tiene Pillow y numpy):
-  backend/.venv/Scripts/python frontend/scripts/extract-silhouette.py assets-src/siluetas/reloj.webp reloj
+  backend/.venv/Scripts/python frontend/scripts/extract-silhouette.py recursos/originales/siluetas/reloj.webp reloj
 
 Mide, fila por fila:
   - de FRENTE: semiancho del torso (el tramo que contiene el eje; en hombros incluye los brazos,

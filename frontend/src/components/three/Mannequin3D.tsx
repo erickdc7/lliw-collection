@@ -6,7 +6,7 @@ import { ContactShadows, Environment, Lightformer, useGLTF } from "@react-three/
 import * as THREE from "three";
 import type { CatalogItem, Measures, SilhouetteKey, Swatch } from "@/lib/data";
 import type { Outfit } from "@/lib/store";
-import { classifyParts, deformMannequin, mannequinBody } from "@/lib/three/mannequin";
+import { classifyParts, deformMannequin, DEFAULT_SHAPE, mannequinBody, modelUrl } from "@/lib/three/mannequin";
 import { garmentPieces, resolveOutfit, type Piece } from "@/lib/three/garments";
 import { stripes, weaveNormal } from "@/lib/three/textures";
 import { loadGarmentPhoto, type GarmentPhoto } from "@/lib/three/photo";
@@ -36,9 +36,7 @@ type Props = {
   label: string;
 };
 
-/* ---------- Maniquí (modelo real, deformado a las medidas) ---------- */
-
-const MODEL = "/models/mannequin.glb";
+/* ---------- Maniquí de la silueta (modelo propio, adaptado a las medidas) ---------- */
 
 function MannequinBody({
   measures,
@@ -51,7 +49,7 @@ function MannequinBody({
   shape?: SilhouetteKey | null;
   fit?: boolean;
 }) {
-  const { scene } = useGLTF(MODEL, false);
+  const { scene } = useGLTF(modelUrl(shape), false);
   const base = useMemo(() => {
     let geo: THREE.BufferGeometry | null = null;
     scene.traverse((o) => {
@@ -59,7 +57,7 @@ function MannequinBody({
     });
     return geo as unknown as THREE.BufferGeometry;
   }, [scene]);
-  const parts = useMemo(() => classifyParts(base), [base]);
+  const parts = useMemo(() => classifyParts(base, shape), [base, shape]);
   const geometry = useMemo(() => deformMannequin(base, parts, measures, shape, fit), [base, parts, measures, shape, fit]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
@@ -68,7 +66,7 @@ function MannequinBody({
     </mesh>
   );
 }
-useGLTF.preload(MODEL, false);
+useGLTF.preload(modelUrl(DEFAULT_SHAPE), false);
 
 /* ---------- Prendas ---------- */
 
@@ -184,10 +182,19 @@ function GarmentMesh({ piece, rect }: { piece: Piece; rect?: THREE.Vector4 }) {
 
 /* ---------- Escena ---------- */
 
-function Turntable({ angle, idle, children }: { angle: number; idle?: boolean; children: React.ReactNode }) {
+function Turntable({
+  angleRef,
+  idle,
+  children,
+}: {
+  /** Ángulo objetivo (grados), leído en cada cuadro: el arrastre lo cambia sin redibujar React. */
+  angleRef: React.RefObject<number>;
+  idle?: boolean;
+  children: React.ReactNode;
+}) {
   const ref = useRef<THREE.Group>(null);
   // Ángulo continuo: de 359° a 1° gira 2°, no una vuelta entera hacia atrás.
-  const cont = useRef({ last: angle, value: angle });
+  const cont = useRef<{ last: number; value: number } | null>(null);
   // Resorte del balanceo: la tela sigue al giro con retraso y oscila hasta asentarse.
   const spring = useRef({ pos: 0, vel: 0 });
   const reduce = useMemo(
@@ -196,8 +203,11 @@ function Turntable({ angle, idle, children }: { angle: number; idle?: boolean; c
   );
   useFrame((state, rawDt) => {
     if (!ref.current) return;
-    const dt = Math.min(rawDt, 1 / 30);
-    const c = cont.current;
+    // Tiempo real (con tope solo para saltos grandes, p. ej. al volver a la pestaña): si la computadora
+    // dibuja pocos cuadros, el giro igual sigue al dedo en vez de quedarse atrás.
+    const dt = Math.min(rawDt, 0.1);
+    const angle = angleRef.current;
+    const c = (cont.current ??= { last: angle, value: angle });
     if (c.last !== angle) {
       c.value += ((((angle - c.last) % 360) + 540) % 360) - 180;
       c.last = angle;
@@ -260,7 +270,25 @@ function StudioLights() {
   );
 }
 
-function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColor, shape, idle, background, fitMeasures = true }: Props) {
+function Scene({
+  outfit: outfitProp,
+  measures: measuresProp,
+  palette,
+  catalog,
+  angleRef,
+  ease = 1,
+  finishColor,
+  shape,
+  idle,
+  background,
+  fitMeasures = true,
+}: Props & { angleRef: React.RefObject<number> }) {
+  // Medidas y look se comparan por contenido: quien los pasa puede crearlos de nuevo en cada redibujado,
+  // y rearmar el maniquí y la ropa por eso es lo más caro de toda la escena.
+  const mKey = JSON.stringify(measuresProp);
+  const oKey = JSON.stringify(outfitProp);
+  const measures = useMemo(() => JSON.parse(mKey) as Measures, [mKey]);
+  const outfit = useMemo(() => JSON.parse(oKey) as Outfit, [oKey]);
   const body = useMemo(() => mannequinBody(measures, shape, fitMeasures), [measures, shape, fitMeasures]);
   useEffect(() => {
     SWING.uHinge.value = body.Y(0.52);
@@ -294,7 +322,7 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
       <Framing h={body.h} />
       <StudioLights />
 
-      <Turntable angle={angle} idle={idle}>
+      <Turntable angleRef={angleRef} idle={idle}>
         <Suspense fallback={null}>
           <MannequinBody measures={measures} color={finishColor} shape={shape} fit={fitMeasures} />
         </Suspense>
@@ -313,8 +341,22 @@ function Scene({ outfit, measures, palette, catalog, angle, ease = 1, finishColo
   );
 }
 
+/** Grados que gira la figura por cada píxel arrastrado (media vuelta con ~260 px). */
+const DRAG_DEG_PER_PX = 0.7;
+
 export default function Mannequin3D(props: Props) {
   const drag = useRef<{ x: number; a: number } | null>(null);
+  // El ángulo que se dibuja. Al arrastrar cambia aquí, sin redibujar la página en cada píxel; al soltar se
+  // avisa con onAngle (vistas, texto accesible). Si la página cambia el ángulo (botones), se sigue.
+  const live = useRef(props.angle);
+  useEffect(() => {
+    live.current = props.angle;
+  }, [props.angle]);
+  const end = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    props.onAngle?.(live.current);
+  };
   return (
     <div
       className={`relative touch-pan-y select-none ${props.onAngle ? "cursor-grab active:cursor-grabbing" : ""} ${props.className ?? ""}`}
@@ -322,16 +364,16 @@ export default function Mannequin3D(props: Props) {
       aria-label={props.label}
       onPointerDown={(e) => {
         if (!props.onAngle) return;
-        drag.current = { x: e.clientX, a: props.angle };
+        drag.current = { x: e.clientX, a: live.current };
         (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
       }}
       onPointerMove={(e) => {
-        if (!drag.current || !props.onAngle) return;
-        const next = drag.current.a + (e.clientX - drag.current.x) * 0.6;
-        props.onAngle(((next % 360) + 360) % 360);
+        if (!drag.current) return;
+        const next = drag.current.a + (e.clientX - drag.current.x) * DRAG_DEG_PER_PX;
+        live.current = ((next % 360) + 360) % 360;
       }}
-      onPointerUp={() => (drag.current = null)}
-      onPointerCancel={() => (drag.current = null)}
+      onPointerUp={end}
+      onPointerCancel={end}
     >
       <Canvas
         shadows
@@ -339,7 +381,7 @@ export default function Mannequin3D(props: Props) {
         camera={{ fov: 26, near: 0.1, far: 30 }}
         fallback={<p className="p-6 text-sm text-mute">Tu navegador no puede mostrar el maniquí 3D.</p>}
       >
-        <Scene {...props} />
+        <Scene {...props} angleRef={live} />
       </Canvas>
     </div>
   );

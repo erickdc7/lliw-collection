@@ -13,6 +13,8 @@ export type BodyModel = {
   h: number;
   /** Altura de un punto del cuerpo, dada como fracción del cuerpo paramétrico (0 pies, 1 cabeza). */
   Y: (f: number) => number;
+  /** Como Y, pero para largos sobre el brazo (puños): si falta, se usa Y. */
+  armY?: (f: number) => number;
   hip: { a: number; b: number };
   waist: { a: number; b: number };
   bust: { a: number; b: number };

@@ -91,14 +91,16 @@ const skirtRings = (b: BodyModel, hem: number, flare: number, e: number, mid?: n
  * copa redondeada que entra por debajo del cuerpo del saco, como una manga montada.
  */
 const sleeve = (b: BodyModel, side: 0 | 1, endY: number, e: number) => {
-  const tube = ease(slice(b.arms[side], endY, b.h * 0.825), e);
+  // La cabeza de la manga termina a la altura del hombro (no sube por encima: sin «globos»).
+  const sc = b.h / 1.65;
+  const tube = ease(slice(b.arms[side], endY, Math.min(b.h * 0.825, b.Y(0.797) - 0.012 * sc)), e);
   const top = tube[tube.length - 1];
   const inward = side === 0 ? 1 : -1; // hacia el cuello
   const cap = [0.45, 0.8, 1].map((t) => {
     const k = Math.cos((t * Math.PI) / 2) * 0.97 + 0.03; // de 1 a casi 0: cúpula cerrada
     return {
       ...top,
-      y: top.y + t * 0.03,
+      y: top.y + t * 0.024 * sc,
       x: (top.x ?? 0) + inward * t * 0.022,
       a: top.a * k,
       b: top.b * k,
@@ -124,6 +126,9 @@ const frontZ = (rings: Ring[], y: number) => frontOf(slice(rings, y, y + 0.0001)
  */
 export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number, outer?: GarmentSpec): Piece[] {
   const Y = b.Y;
+  // Largos sobre el brazo (puños, mangas cortas): en maniquíes de brazos largos la muñeca queda
+  // más abajo que la entrepierna, así que van con su propia escala.
+  const AY = b.armY ?? Y;
   const s = b.h / 1.65;
   const out: Piece[] = [];
   const base = { color: spec.color, pattern: spec.pattern, kind: "fabric" as const, slot: spec.slot, image: spec.image };
@@ -134,7 +139,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number, out
   const m = 0.55 + 0.45 * mult; // holgura elegida en la prueba
   // Bajo un saco con mangas: el tronco va ceñido y las mangas solo se ven bajo la manga del saco.
   const covered = outer?.slot === "bz" && outer.design !== "chaleco";
-  const outerCuff = outer?.sleeve === "tres-cuartos" ? Y(0.565) : Y(0.493);
+  const outerCuff = outer?.sleeve === "tres-cuartos" ? AY(0.565) : AY(0.493);
   const innerSleeve = (i: 0 | 1, end: number, e: number) => {
     if (!covered) return add(`sleeve${i}`, loft(sleeve(b, i, end, e)));
     if (end >= outerCuff - 0.01) return; // queda tapada por completo
@@ -183,7 +188,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number, out
       rings = withGap(rings, Y(0.795), Y(0.848), spec.design === "camisera" ? 0.9 : 0.4);
     }
     add("body", loft(rings));
-    const end = spec.design === "basico" ? Y(0.71) : Y(0.49);
+    const end = spec.design === "basico" ? AY(0.71) : AY(0.49);
     [0, 1].forEach((i) => innerSleeve(i as 0 | 1, end, e + 0.004));
     if (spec.design === "lazo" && trims) {
       const z = frontZ(rings, Y(0.8)) + 0.012;
@@ -250,7 +255,7 @@ export function garmentPieces(spec: GarmentSpec, b: BodyModel, mult: number, out
     });
     add("body", loft(smooth(rings, 2)), { sway: true });
     if (spec.design !== "chaleco") {
-      const end = spec.sleeve === "tres-cuartos" ? Y(0.565) : Y(0.493);
+      const end = spec.sleeve === "tres-cuartos" ? AY(0.565) : AY(0.493);
       [0, 1].forEach((i) => add(`sleeve${i}`, loft(sleeve(b, i as 0 | 1, end, e * 0.5 + 0.006))));
     }
     const btnColor = new THREE.Color(spec.color).multiplyScalar(0.45).getStyle();

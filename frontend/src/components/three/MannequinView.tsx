@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Measures, SilhouetteKey } from "@/lib/data";
 import { fullCatalog } from "@/lib/look";
 import { useLliw, usePalette, type Outfit } from "@/lib/store";
@@ -49,6 +49,8 @@ export function MannequinView({
 }) {
   const palette = usePalette();
   const custom = useLliw((s) => s.customItems);
+  // Mismo arreglo mientras no cambien las prendas del taller (si no, el 3D rearma la ropa en cada redibujado).
+  const catalog = useMemo(() => fullCatalog(custom), [custom]);
   const skin = useLliw((s) => s.skin);
   const savedShape = useLliw((s) => s.silhouette);
   const [finish, setFinish] = useState<Finish>("blanco");
@@ -64,7 +66,7 @@ export function MannequinView({
         outfit={outfit}
         measures={measures}
         palette={palette}
-        catalog={fullCatalog(custom)}
+        catalog={catalog}
         angle={angle}
         onAngle={onAngle}
         ease={ease}
@@ -77,7 +79,10 @@ export function MannequinView({
         className="h-full w-full"
       />
       {controls && (
-      <div className="absolute right-3 bottom-3 flex gap-1.5 rounded-full bg-card/90 p-1.5 shadow-sm backdrop-blur" role="group" aria-label="Acabado del maniquí">
+      <div className="absolute right-3 bottom-3 flex items-center gap-1.5 rounded-[3px] bg-card/90 p-1.5 shadow-sm backdrop-blur" role="group" aria-label="Color del maniquí">
+        <span aria-hidden className="pr-0.5 pl-1.5 text-xs text-mute">
+          Maniquí
+        </span>
         {options.map(([f, name, hex]) => (
           <button
             key={f}
@@ -86,7 +91,7 @@ export function MannequinView({
             aria-label={`Maniquí ${name.toLowerCase()}`}
             aria-pressed={finish === f}
             onClick={() => setFinish(f)}
-            className={`size-6 rounded-full border border-black/15 transition-transform hover:scale-110 ${
+            className={`size-7 rounded-[2px] border border-black/15 transition-transform hover:-translate-y-0.5 ${
               finish === f ? "ring-2 ring-wine ring-offset-1 ring-offset-card" : ""
             }`}
             style={{ background: hex }}

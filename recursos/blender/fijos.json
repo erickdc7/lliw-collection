@@ -1,0 +1,32 @@
+{
+  "reloj": {
+    "busto_punta": -1.0,
+    "cuello": -0.4,
+    "cuello_grosor": 1.0,
+    "cuello_largo": -0.7
+  },
+  "pera": {
+    "busto_punta": -1.0,
+    "cuello": -0.4,
+    "cuello_grosor": 1.0,
+    "cuello_largo": -0.7
+  },
+  "rect": {
+    "busto_punta": -1.0,
+    "cuello": -0.4,
+    "cuello_grosor": 1.0,
+    "cuello_largo": -0.7
+  },
+  "manz": {
+    "busto_punta": -1.0,
+    "cuello": -0.4,
+    "cuello_grosor": 1.0,
+    "cuello_largo": -0.7
+  },
+  "inv": {
+    "busto_punta": -1.0,
+    "cuello": -0.4,
+    "cuello_grosor": 1.0,
+    "cuello_largo": -0.7
+  }
+}

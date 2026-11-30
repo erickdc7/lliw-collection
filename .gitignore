@@ -1,2 +1,9 @@
 # Modelos originales descargados (su licencia no permite redistribuirlos tal cual)
-/assets-src/
+/recursos/originales/
+
+# Resultados de Blender (se regeneran con recursos/blender/prototipo.py)
+/recursos/blender/out/
+__pycache__/
+
+# Fotos de prueba del test de color (caras reales: datos personales, nunca se suben)
+/recursos/pruebas-color/
