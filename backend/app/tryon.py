@@ -115,6 +115,8 @@ def run_tryon(person: Path, garment: Path, category: str) -> Path:
             src = Path(fn(person, garment, category))
             dst = person.parent / f"result{src.suffix or '.png'}"
             shutil.copy(src, dst)
+            # Privacidad (Ley N.° 29733): no dejar copias en la caché de descargas del cliente de Gradio.
+            src.unlink(missing_ok=True)
             return dst
         except Exception as e:  # noqa: BLE001 - se informa y se prueba el siguiente
             errors.append(f"{space}: {type(e).__name__}: {str(e)[:160]}")

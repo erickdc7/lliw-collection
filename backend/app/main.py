@@ -16,6 +16,7 @@ import os
 # OpenSSL de Python en Windows se cae ("no OPENSSL_Applink").
 os.environ.pop("SSLKEYLOGFILE", None)
 
+import shutil  # noqa: E402
 import tempfile  # noqa: E402
 from pathlib import Path
 
@@ -23,7 +24,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from PIL import Image, ImageOps
 
 from .tryon import TryOnError, run_tryon
@@ -83,26 +84,31 @@ async def tryon(
     person: UploadFile = File(..., description="Foto de cuerpo entero de la clienta"),
     garment: UploadFile = File(..., description="Foto de la prenda, de frente y con fondo limpio"),
     category: str = Form("upper"),
-) -> FileResponse:
+) -> Response:
     if category not in CATEGORIES:
         raise HTTPException(400, "category debe ser upper, lower u overall.")
+    # Privacidad (Ley N.° 29733): la foto de la clienta solo vive en esta carpeta temporal mientras se
+    # genera la prueba, y la carpeta se borra apenas se envía la respuesta (o si algo falla).
     folder = Path(tempfile.mkdtemp(prefix="lliw-"))
-    person_path, box = await _save(person, folder, "person")
-    garment_path, _ = await _save(garment, folder, "garment")
     try:
-        result = await run_in_threadpool(run_tryon, person_path, garment_path, category)
-    except TryOnError as e:
-        if e.quota:
-            raise HTTPException(
-                429,
-                "Se agotó por hoy la cuota gratuita de GPU de Hugging Face. "
-                + ("Vuelve a intentarlo mañana." if os.getenv("HF_TOKEN") else "Con un token gratuito de Hugging Face (HF_TOKEN) hay más cuota."),
-            ) from e
-        raise HTTPException(502, str(e)) from e
-    # Quita las franjas blancas del encaje 3:4: el resultado vuelve con el encuadre de la foto original.
-    out = Image.open(result).convert("RGB")
-    sx, sy = out.width / TARGET[0], out.height / TARGET[1]
-    out = out.crop((round(box[0] * sx), round(box[1] * sy), round(box[2] * sx), round(box[3] * sy)))
-    final = folder / "final.jpg"
-    out.save(final, quality=93)
-    return FileResponse(final, media_type="image/jpeg")
+        person_path, box = await _save(person, folder, "person")
+        garment_path, _ = await _save(garment, folder, "garment")
+        try:
+            result = await run_in_threadpool(run_tryon, person_path, garment_path, category)
+        except TryOnError as e:
+            if e.quota:
+                raise HTTPException(
+                    429,
+                    "Se agotó por hoy la cuota gratuita de GPU de Hugging Face. "
+                    + ("Vuelve a intentarlo mañana." if os.getenv("HF_TOKEN") else "Con un token gratuito de Hugging Face (HF_TOKEN) hay más cuota."),
+                ) from e
+            raise HTTPException(502, str(e)) from e
+        # Quita las franjas blancas del encaje 3:4: el resultado vuelve con el encuadre de la foto original.
+        out = Image.open(result).convert("RGB")
+        sx, sy = out.width / TARGET[0], out.height / TARGET[1]
+        out = out.crop((round(box[0] * sx), round(box[1] * sy), round(box[2] * sx), round(box[3] * sy)))
+        buf = io.BytesIO()
+        out.save(buf, format="JPEG", quality=93)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    return Response(buf.getvalue(), media_type="image/jpeg", headers={"Cache-Control": "no-store"})
