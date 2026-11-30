@@ -251,7 +251,66 @@ export async function checkFullBody(image: Img): Promise<BodyCheck> {
     return light.background - light.face > 110
       ? { ok: false, message: "Hay contraluz: la luz viene de atrás. Ponte de frente a la ventana o a la luz." }
       : { ok: false, message: "La foto está oscura. Busca más luz, mejor de frente." };
+
+  // Ropa de arriba y de abajo del mismo color (todo negro, un vestido): la IA no encuentra dónde termina
+  // la prenda de arriba y la alarga hasta las piernas. Se compara el color del torso con el del muslo, en
+  // Lab (como lo ve el ojo). En las fotos de prueba: todo negro o vestido 2 a 4; prendas distintas, 12 o más.
+  const tone = clothesContrast(image, lm);
+  if (tone !== null && tone < 7)
+    return {
+      ok: false,
+      message:
+        "Tu ropa de arriba y de abajo es casi del mismo color: la IA puede no saber dónde termina la prenda y alargarla. Mejor una foto con colores distintos arriba y abajo.",
+    };
   return { ok: true, message: "Foto de cuerpo entero, de frente. ¡Perfecta para probarte prendas!" };
+}
+
+const L_KNEE = 25;
+const R_KNEE = 26;
+
+/** Color medio en Lab (promedio de cada píxel) de una zona de la foto, en una copia de 24 × 24. */
+function labMean(image: Img, b: Area): [number, number, number] | null {
+  const [W, H] = sizeOf(image);
+  const c = document.createElement("canvas");
+  c.width = c.height = 24;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, b.x0 * W, b.y0 * H, Math.max(1, (b.x1 - b.x0) * W), Math.max(1, (b.y1 - b.y0) * H), 0, 0, 24, 24);
+  const d = ctx.getImageData(0, 0, 24, 24).data;
+  const lin = (v: number) => {
+    const s = v / 255;
+    return s > 0.04045 ? ((s + 0.055) / 1.055) ** 2.4 : s / 12.92;
+  };
+  const f = (t: number) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const sum = [0, 0, 0];
+  for (let i = 0; i < d.length; i += 4) {
+    const [r, g, bl] = [lin(d[i]), lin(d[i + 1]), lin(d[i + 2])];
+    const x = f((0.4124 * r + 0.3576 * g + 0.1805 * bl) / 0.95047);
+    const y = f(0.2126 * r + 0.7152 * g + 0.0722 * bl);
+    const z = f((0.0193 * r + 0.1192 * g + 0.9505 * bl) / 1.08883);
+    sum[0] += 116 * y - 16;
+    sum[1] += 500 * (x - y);
+    sum[2] += 200 * (y - z);
+  }
+  const n = d.length / 4;
+  return [sum[0] / n, sum[1] / n, sum[2] / n];
+}
+
+/**
+ * Diferencia de color (ΔE en Lab) entre la ropa del torso (del 30 al 80 % entre hombros y cadera) y la del
+ * muslo (del 20 al 60 % entre cadera y rodilla), en el centro del cuerpo. Null si no se ven las rodillas.
+ */
+function clothesContrast(image: Img, lm: Pt[]) {
+  if (![L_SH, R_SH, L_HIP, R_HIP, L_KNEE, R_KNEE].every((i) => visible(lm[i]))) return null;
+  const sh = (lm[L_SH].y + lm[R_SH].y) / 2;
+  const hip = (lm[L_HIP].y + lm[R_HIP].y) / 2;
+  const knee = (lm[L_KNEE].y + lm[R_KNEE].y) / 2;
+  const cx = (lm[L_HIP].x + lm[R_HIP].x) / 2;
+  const hw = Math.abs(lm[L_HIP].x - lm[R_HIP].x) * 0.4;
+  const top = labMean(image, { x0: clamp01(cx - hw), x1: clamp01(cx + hw), y0: sh + (hip - sh) * 0.3, y1: sh + (hip - sh) * 0.8 });
+  const leg = labMean(image, { x0: clamp01(cx - hw), x1: clamp01(cx + hw), y0: hip + (knee - hip) * 0.2, y1: hip + (knee - hip) * 0.6 });
+  if (!top || !leg) return null;
+  return Math.hypot(top[0] - leg[0], top[1] - leg[1], top[2] - leg[2]);
 }
 
 /* ---------- Recuadro de la persona (para la IA) ---------- */
@@ -260,14 +319,21 @@ export type Box = { x: number; y: number; w: number; h: number };
 /** Óvalo de la cara (de la frente al mentón), en px de la foto; más alto hacia la frente que hacia el mentón. */
 export type Oval = { cx: number; cy: number; rx: number; top: number; bottom: number };
 
+/** Altura (px de la foto) de la cadera y de las rodillas: de ahí se mide hasta dónde llega una prenda. */
+export type Legs = { hip: number; knee: number };
+
 /**
- * Dónde está la persona: el recuadro para la IA y el óvalo de su cara (que se conserva de la foto
- * original al pegar el resultado). Cualquiera de los dos puede faltar.
+ * Dónde está la persona: el recuadro para la IA, el óvalo de su cara (que se conserva de la foto
+ * original al pegar el resultado) y la altura de cadera y rodillas. Cualquiera puede faltar.
  */
-export async function personArea(image: ImageBitmap): Promise<{ box: Box | null; face: Oval | null }> {
+export async function personArea(image: ImageBitmap): Promise<{ box: Box | null; face: Oval | null; legs: Legs | null }> {
   const lm = (await poseLandmarker()).detect(image).landmarks[0];
-  if (!lm) return { box: null, face: null };
-  return { box: personBox(lm, image.width, image.height), face: faceOval(lm, image.width, image.height) };
+  if (!lm) return { box: null, face: null, legs: null };
+  const H = image.height;
+  const legs = [L_HIP, R_HIP, L_KNEE, R_KNEE].every((i) => visible(lm[i]))
+    ? { hip: ((lm[L_HIP].y + lm[R_HIP].y) / 2) * H, knee: ((lm[L_KNEE].y + lm[R_KNEE].y) / 2) * H }
+    : null;
+  return { box: personBox(lm, image.width, H), face: faceOval(lm, image.width, H), legs };
 }
 
 function faceOval(lm: Pt[], W: number, H: number): Oval | null {

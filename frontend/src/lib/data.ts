@@ -208,6 +208,12 @@ export type CatalogItem = {
   image: string;
   /** Foto para la IA de prueba: la prenda sola, de frente, 3:4 sobre blanco (si falta, se usa `image`). */
   tryon?: string;
+  /**
+   * Prendas de arriba: hasta dónde puede llegar en la prueba con IA, en fracción del muslo bajo la cadera
+   * (0 = cadera, 1 = rodilla). Si la IA la pinta más abajo (pasa cuando la ropa de arriba y de abajo es del
+   * mismo color), esa parte vuelve a ser la de la foto. Sin valor, no hay límite.
+   */
+  hem?: number;
   imageBack?: string | null;
   /** Conjunto al que pertenece (saco + pantalón). */
   cj?: string;

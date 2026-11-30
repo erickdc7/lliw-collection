@@ -6,6 +6,7 @@
     "price": 0,
     "image": "/garments/catalogo/mila-negro.webp",
     "tryon": "/garments/tryon/mila-negro.jpg",
+    "hem": 0.8,
     "color": "#16130F",
     "fits": [
       "pera",
@@ -23,6 +24,7 @@
     "price": 0,
     "image": "/garments/catalogo/mila-blanco.webp",
     "tryon": "/garments/tryon/mila-blanco.jpg",
+    "hem": 0.8,
     "color": "#F4F2EE",
     "fits": [
       "pera",
@@ -40,6 +42,7 @@
     "price": 0,
     "image": "/garments/catalogo/val-perla.webp",
     "tryon": "/garments/tryon/val-perla.jpg",
+    "hem": 0.65,
     "color": "#E6E1D8",
     "fits": [
       "reloj",
@@ -57,6 +60,7 @@
     "price": 0,
     "image": "/garments/catalogo/val-plomo.webp",
     "tryon": "/garments/tryon/val-plomo.jpg",
+    "hem": 0.65,
     "color": "#6D7076",
     "fits": [
       "reloj",
@@ -74,6 +78,7 @@
     "price": 0,
     "image": "/garments/catalogo/val-azul.webp",
     "tryon": "/garments/tryon/val-azul.jpg",
+    "hem": 0.65,
     "color": "#1E2A4A",
     "fits": [
       "reloj",
@@ -92,6 +97,7 @@
     "price": 0,
     "image": "/garments/catalogo/val-plata.webp",
     "tryon": "/garments/tryon/val-plata.jpg",
+    "hem": 0.65,
     "color": "#A9AEB5",
     "fits": [
       "reloj",
@@ -109,6 +115,7 @@
     "price": 0,
     "image": "/garments/catalogo/silvia-celeste.webp",
     "tryon": "/garments/tryon/silvia-celeste.jpg",
+    "hem": 0.65,
     "color": "#AFCBE6",
     "fits": [
       "reloj",
@@ -127,6 +134,7 @@
     "price": 0,
     "image": "/garments/catalogo/silvia-blanco.webp",
     "tryon": "/garments/tryon/silvia-blanco.jpg",
+    "hem": 0.65,
     "color": "#F4F2EE",
     "fits": [
       "reloj",
@@ -181,6 +189,7 @@
     "cj": "conj1",
     "image": "/garments/catalogo/conj1-saco.webp",
     "tryon": "/garments/tryon/conj1-saco.jpg",
+    "hem": 0.65,
     "color": "#8A8C90",
     "fits": [
       "reloj",
@@ -225,6 +234,7 @@
     "cj": "conj2",
     "image": "/garments/catalogo/conj2-saco.webp",
     "tryon": "/garments/tryon/conj2-saco.jpg",
+    "hem": 0.65,
     "color": "#7E8086",
     "fits": [
       "reloj",
@@ -267,6 +277,7 @@
     "cj": "conj3",
     "image": "/garments/catalogo/conj3-saco.webp",
     "tryon": "/garments/tryon/conj3-saco.jpg",
+    "hem": 0.65,
     "color": "#CDBB9C",
     "fits": [
       "reloj",
@@ -308,6 +319,7 @@
     "price": 0,
     "image": "/garments/catalogo/chaleco-beige.webp",
     "tryon": "/garments/tryon/chaleco-beige.jpg",
+    "hem": 0.08,
     "color": "#CDBB9C",
     "fits": [
       "rect",

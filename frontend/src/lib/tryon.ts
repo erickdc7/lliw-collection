@@ -341,7 +341,7 @@ function changedMask(photo: ImageBitmap, dressed: HTMLCanvasElement, b: Box, fac
  * el recuadro no llega al borde de la foto, su orilla se difumina para que no se note la unión. El
  * resultado tiene el mismo tamaño que la foto original, así el antes y el después coinciden al compararlos.
  */
-async function paste(photo: ImageBitmap, part: Blob, b: Box, face: Oval | null) {
+async function paste(photo: ImageBitmap, part: Blob, b: Box, face: Oval | null, hemY: number | null) {
   const W = photo.width;
   const H = photo.height;
   const dressed = await createImageBitmap(part);
@@ -354,6 +354,18 @@ async function paste(photo: ImageBitmap, part: Blob, b: Box, face: Oval | null) 
   const f = Math.max(10, Math.round(Math.min(b.w, b.h) * 0.04));
   lx.globalCompositeOperation = "destination-in";
   if (mask) lx.drawImage(mask, 0, 0, b.w, b.h);
+  // Bajo el largo de la prenda vuelve la foto original. El corte se hace a resolución completa y casi
+  // seco (6 px), como una basta: hecho en la máscara chica, la prenda parecía desvanecerse.
+  if (hemY !== null && hemY - b.y < b.h) {
+    const at = hemY - b.y;
+    const cut = lx.createLinearGradient(0, at - 3, 0, at + 3);
+    cut.addColorStop(0, "rgb(0 0 0 / 0)");
+    cut.addColorStop(1, "rgb(0 0 0 / 1)");
+    lx.globalCompositeOperation = "destination-out";
+    lx.fillStyle = cut;
+    lx.fillRect(0, Math.max(0, at - 3), b.w, b.h - Math.max(0, at - 3));
+    lx.globalCompositeOperation = "destination-in";
+  }
   lx.fillStyle = fade(lx, true, b.w, f, b.x > 0, b.x + b.w < W);
   lx.fillRect(0, 0, b.w, b.h);
   lx.fillStyle = fade(lx, false, b.h, f, b.y > 0, b.y + b.h < H);
@@ -384,14 +396,20 @@ export async function tryOn(
   const bmp = await createImageBitmap(photo.blob);
   try {
     // Sin MediaPipe (o si la persona ya llena la foto) va la foto entera, igual reducida.
-    const area = await personArea(bmp).catch(() => ({ box: null, face: null }));
+    const area = await personArea(bmp).catch(() => ({ box: null, face: null, legs: null }));
     const box = area.box ?? { x: 0, y: 0, w: bmp.width, h: bmp.height };
     let current = await cut(bmp, box);
     for (let i = 0; i < garments.length; i++) {
       onStep?.(i);
       current = await callApi(current, garments[i], signal);
     }
-    const out = await paste(bmp, current, box, area.face);
+    // Solo con prendas de arriba: más abajo de su largo (CatalogItem.hem) queda la foto original. Con ropa
+    // del mismo color arriba y abajo, la IA alargaba un chaleco hasta las rodillas y llenaba las piernas
+    // de una textura inventada. Si el look lleva pantalón, no se limita.
+    const tops = garments.every((g) => g.type !== "bt" && g.type !== "dr" && g.hem !== undefined);
+    const hem = tops ? Math.max(...garments.map((g) => g.hem ?? 1)) : null;
+    const hemY = hem !== null && area.legs ? area.legs.hip + hem * (area.legs.knee - area.legs.hip) : null;
+    const out = await paste(bmp, current, box, area.face, hemY);
     await set(key, out);
     return out;
   } finally {
