@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SILHOUETTES, type SilhouetteKey } from "@/lib/data";
 import { gsap, useGSAP } from "@/lib/motion";
 
@@ -35,6 +35,8 @@ const H = 260;
 const BOX = Math.round((SPAN / (Y1 - Y0)) * H);
 /** Dónde empiezan los nombres, a la derecha de la figura. */
 const LABEL_X = BOX + 26;
+/** Ancho total de la ficha: la figura, la línea guía y el nombre más largo («Hombros»). */
+const WIDTH = LABEL_X + 76;
 const TAPE = 9;
 
 /** Cada medida en px de la ficha: la fila y los dos bordes del cuerpo. */
@@ -164,60 +166,73 @@ export function MeasureFigure({ silhouette, className = "" }: { silhouette: Silh
     { scope: root, dependencies: [silhouette] },
   );
 
+  // En un celular angosto (320–360 px) la ficha no cabe: se achica entera, en vez de recalcular las medidas.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(1);
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(([e]) => setFit(Math.min(1, e.contentRect.width / WIDTH)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const name = SILHOUETTES[silhouette].name.toLowerCase();
   return (
-    <figure
-      ref={root}
-      role="img"
-      aria-label={`Silueta ${name} con una cinta métrica en los hombros, la cintura y la cadera`}
-      className={`relative ${className}`}
-      style={{ width: LABEL_X + 76, height: H }}
-    >
-      {/* isolate: el orden de las figuras al fundirse queda adentro y las cintas siempre encima. */}
-      {/* El recorte se desvanece arriba (cuello) y abajo (muslos) en vez de cortarse en seco. */}
-      <div
-        className="absolute inset-y-0 left-0 isolate overflow-hidden"
-        style={{ width: BOX, maskImage: "linear-gradient(to bottom, transparent, black 9%, black 87%, transparent)" }}
+    <div ref={wrap} className={className} style={{ height: H * fit }}>
+      <figure
+        ref={root}
+        role="img"
+        aria-label={`Silueta ${name} con una cinta métrica en los hombros, la cintura y la cadera`}
+        className="relative origin-top-left"
+        style={{ width: WIDTH, height: H, transform: fit < 1 ? `scale(${fit})` : undefined }}
       >
-        {KEYS.map((k) => {
-          const b = BODY[k];
-          const scale = BOX / SPAN;
-          return (
-            <Image
-              key={k}
-              data-sil={k}
-              src={`/siluetas/${k}.webp`}
-              alt=""
-              width={330}
-              height={800}
-              // La opacidad la maneja GSAP (para el fundido): todas parten ocultas.
-              className="absolute max-w-none opacity-0"
-              style={{
-                width: b.w * scale,
-                height: 800 * scale,
-                left: -(b.w / 2 - SPAN / 2) * scale,
-                top: -Y0 * scale,
-              }}
-            />
-          );
-        })}
-        {PARTS.map(([part]) => (
-          <span key={part} data-tape className="tape-h absolute inset-x-0 top-0 z-10" style={{ height: TAPE }} />
-        ))}
-      </div>
-      {PARTS.map(([part]) => (
-        <span key={part} data-leader className="absolute top-0 left-0 h-px bg-line-strong" style={{ width: LINE_W }} />
-      ))}
-      {PARTS.map(([part, label]) => (
-        <span
-          key={part}
-          data-label
-          className="absolute top-0 -mt-[0.7em] text-sm leading-[1.4] text-ink"
-          style={{ left: LABEL_X }}
+        {/* isolate: el orden de las figuras al fundirse queda adentro y las cintas siempre encima. */}
+        {/* El recorte se desvanece arriba (cuello) y abajo (muslos) en vez de cortarse en seco. */}
+        <div
+          className="absolute inset-y-0 left-0 isolate overflow-hidden"
+          style={{ width: BOX, maskImage: "linear-gradient(to bottom, transparent, black 9%, black 87%, transparent)" }}
         >
-          {label}
-        </span>
-      ))}
-    </figure>
+          {KEYS.map((k) => {
+            const b = BODY[k];
+            const scale = BOX / SPAN;
+            return (
+              <Image
+                key={k}
+                data-sil={k}
+                src={`/siluetas/${k}.webp`}
+                alt=""
+                width={330}
+                height={800}
+                // La opacidad la maneja GSAP (para el fundido): todas parten ocultas.
+                className="absolute max-w-none opacity-0"
+                style={{
+                  width: b.w * scale,
+                  height: 800 * scale,
+                  left: -(b.w / 2 - SPAN / 2) * scale,
+                  top: -Y0 * scale,
+                }}
+              />
+            );
+          })}
+          {PARTS.map(([part]) => (
+            <span key={part} data-tape className="tape-h absolute inset-x-0 top-0 z-10" style={{ height: TAPE }} />
+          ))}
+        </div>
+        {PARTS.map(([part]) => (
+          <span key={part} data-leader className="absolute top-0 left-0 h-px bg-line-strong" style={{ width: LINE_W }} />
+        ))}
+        {PARTS.map(([part, label]) => (
+          <span
+            key={part}
+            data-label
+            className="absolute top-0 -mt-[0.7em] text-sm leading-[1.4] text-ink"
+            style={{ left: LABEL_X }}
+          >
+            {label}
+          </span>
+        ))}
+      </figure>
+    </div>
   );
 }

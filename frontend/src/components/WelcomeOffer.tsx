@@ -101,7 +101,7 @@ export function WelcomeOffer() {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           exit={{ opacity: 0, y: 16, transition: { duration: 0.18 } }}
           transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid overflow-hidden rounded-[4px] border border-line bg-card text-ink shadow-[0_28px_60px_-28px_rgb(28_26_24/0.6)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[560px] sm:grid-cols-[200px_1fr]"
+          className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-1 overflow-hidden rounded-[4px] border border-line bg-card text-ink shadow-[0_28px_60px_-28px_rgb(28_26_24/0.6)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[560px] sm:grid-cols-[200px_1fr]"
         >
           {/* La tela de la que está hecho el blazer, con la prenda encima (solo desde tablet). */}
           <div aria-hidden className="weave pinked relative hidden bg-fab-azul sm:block">
@@ -123,10 +123,10 @@ export function WelcomeOffer() {
           >
             <X size={18} aria-hidden />
           </button>
-          <div className="p-5 pr-12 sm:p-6 sm:pr-12">
+          <div className="p-5 sm:p-6">
             {!issued ? (
               <form onSubmit={submit} noValidate>
-                <h2 id={`${id}-t`} className="text-[1.9rem] leading-none text-ink">
+                <h2 id={`${id}-t`} className="pr-10 text-[1.9rem] leading-none text-ink">
                   10 % en tu primera prenda
                 </h2>
                 <p className="mt-1.5 text-sm text-mute">
@@ -150,7 +150,7 @@ export function WelcomeOffer() {
                     onChange={(e) => setConsent(e.target.checked)}
                     className="mt-0.5 size-4 shrink-0"
                   />
-                  Acepto recibir mi código y novedades de Lliw Collection. Mis datos están protegidos por la Ley N.° 29733.
+                  Acepto recibir mi código y novedades de Lliw Collection. Mis datos están protegidos por la Ley N.&#8288;°&nbsp;29733.
                 </label>
                 <p aria-live="polite" className="mt-2 min-h-5 text-sm text-bad">
                   {error}
@@ -166,7 +166,7 @@ export function WelcomeOffer() {
               </form>
             ) : (
               <div>
-                <h2 id={`${id}-t`} className="text-[1.9rem] leading-tight text-ink">
+                <h2 id={`${id}-t`} className="pr-10 text-[1.9rem] leading-tight text-ink">
                   Tu código: <span className="tabular font-sans font-medium">{issued}</span>
                 </h2>
                 <p className="mt-1.5 text-sm text-mute">

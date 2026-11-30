@@ -31,7 +31,7 @@ export default function Home() {
 
       {/* El taller: la tela azul presidencial lleva la cita; al lado, cómo sigue el pedido. */}
       <section aria-labelledby="taller-visita" className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
-        <div className="grid overflow-hidden rounded-[4px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 overflow-hidden rounded-[4px] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {/* La tela azul se desenrolla y su texto aparece encima, en orden. */}
           <div data-reveal="unroll" className="weave bg-fab-azul px-6 py-10 text-on-wine sm:px-10 sm:py-14">
             <h2 id="taller-visita" data-reveal="title" className="text-[clamp(2.1rem,4.4vw,3.4rem)] text-on-wine">

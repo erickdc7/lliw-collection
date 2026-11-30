@@ -56,7 +56,7 @@ export function Hero() {
 
   return (
     <section ref={root} aria-labelledby="hero-title" className="mx-auto max-w-7xl px-4 pt-8 pb-6 sm:px-6 sm:pt-12" data-enter>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-end">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-end">
         <h1 id="hero-title" data-hero-text className="text-[clamp(2.7rem,6.6vw,5.4rem)] leading-[0.98] text-ink">
           Tu color, tu medida, tu estilo.
         </h1>

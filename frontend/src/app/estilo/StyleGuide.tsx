@@ -109,7 +109,7 @@ export function StyleGuide() {
         <section
           ref={resultRef}
           data-reveal
-          className="mt-10 grid scroll-mt-24 gap-8 rounded-3xl border border-line bg-card p-6 sm:p-10 md:grid-cols-[minmax(0,340px)_1fr]"
+          className="mt-10 grid grid-cols-1 scroll-mt-24 gap-8 rounded-3xl border border-line bg-card p-6 sm:p-10 md:grid-cols-[minmax(0,340px)_1fr]"
         >
           {/* El maniquí acompaña la lectura de la columna de al lado (más larga) si cabe en la pantalla; si no,
               quedaba un hueco vacío debajo de él. */}

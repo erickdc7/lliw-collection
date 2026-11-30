@@ -350,7 +350,7 @@ export function ColorTest() {
           </p>
           {/* Una sola columna: cada etiqueta en una línea y los campos alineados uno bajo otro (en dos
               columnas, las etiquetas largas bajaban sus campos y la fila quedaba chueca). */}
-          <div className="mt-6 grid max-w-xl gap-5">
+          <div className="mt-6 grid max-w-xl grid-cols-1 gap-5">
             <Ask id="np-skin" label="Tu piel (sin bronceado)" value={skinTone} options={SKIN_OPTIONS} onChange={setSkinTone} />
             <Ask id="np-hair" label="Color natural de tu cabello (sin tinte)" value={hair} options={HAIR_OPTIONS} onChange={setHair} />
             <Ask id="np-eye" label="Color de tus ojos" value={eye} options={EYE_OPTIONS} onChange={setEye} />
@@ -391,7 +391,7 @@ export function ColorTest() {
       <Steps current={step} />
       {backToResult}
 
-      <div data-reveal-items className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div data-reveal-items className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         {/* Columna de captura: consejos, consentimiento y botones juntos, para que se vean sin bajar. */}
         <div>
           <Panel>
@@ -419,7 +419,7 @@ export function ColorTest() {
               />
               <span>
                 Acepto que mi foto se analice en este dispositivo. La foto no sale de mi celular: no se sube a la nube
-                ni se guarda. Mis datos están protegidos por la Ley N.° 29733.{" "}
+                ni se guarda. Mis datos están protegidos por la Ley N.&#8288;°&nbsp;29733.{" "}
                 <Link href="/privacidad" className="text-wine underline underline-offset-2">
                   Ver política de privacidad
                 </Link>
@@ -556,7 +556,7 @@ export function ColorTest() {
                 <div className="mt-6 border-t border-line pt-5">
                   <h3 className="text-lg">Tres preguntas sobre ti</h3>
                   {/* Campos alineados abajo: si una etiqueta ocupa dos líneas, los selectores siguen en fila. */}
-                  <div className="mt-4 grid gap-4 sm:grid-cols-3 sm:items-end">
+                  <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3 sm:items-end">
                     <Ask id="skin" label="Tu piel (sin bronceado)" value={skinTone} options={SKIN_OPTIONS} onChange={setSkinTone} />
                     <Ask id="hair" label="Color natural de tu cabello (sin tinte)" value={hair} options={HAIR_OPTIONS} onChange={setHair} />
                     <Ask id="eye" label="Color de tus ojos" value={eye} options={EYE_OPTIONS} onChange={setEye} />
@@ -680,7 +680,7 @@ export function SeasonResult({ onRetake }: { onRetake?: () => void }) {
       {/* Jerarquía: primero la estación (lo que vino a saber), luego el porqué (su piel), en segundo plano. En dos
           columnas solo desde 1024 px: en una tablet la del tono de piel dejaba al título en ~170 px y la palabra
           de la estación se partía. */}
-      <div className="grid gap-6 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-10">
+      <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-10">
         <div>
           <h2 className="text-[clamp(2.3rem,5vw,3.6rem)] leading-none">Tu paleta es {season}</h2>
           <p className="mt-3 max-w-[46ch] text-[1.05rem] text-mute">

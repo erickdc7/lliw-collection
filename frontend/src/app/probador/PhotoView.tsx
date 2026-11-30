@@ -220,20 +220,21 @@ export function PhotoView({
     return (
       // Sin alto fijo: con «justify-center» y alto fijo el texto largo se cortaba arriba y quedaba pegado al
       // borde. Crece con su contenido y respira con su propio margen interno.
-      <div className="flex min-h-[min(64vh,560px)] flex-col justify-center gap-4 rounded-[4px] border border-line bg-card px-6 py-8 shadow-[0_1px_2px_rgb(28_26_24/0.08)] sm:px-9 sm:py-10">
+      <div className="flex min-h-[min(64vh,560px)] flex-col justify-center gap-4 rounded-[4px] border border-line bg-card px-5 py-8 shadow-[0_1px_2px_rgb(28_26_24/0.08)] sm:px-9 sm:py-10">
         <h2 className="text-[1.9rem] leading-tight">Pruébatelo en tu foto</h2>
         <p className="text-[0.95rem] text-mute">
           Sube una foto tuya de cuerpo entero y la inteligencia artificial te pone encima las prendas del taller que
           elijas.
         </p>
-        {/* Guía de la foto: la pose de ejemplo es el maniquí de su silueta, de frente y con los brazos separados. */}
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-4 rounded-[4px] bg-paper-deep p-4 sm:gap-5">
+        {/* Guía de la foto: la pose de ejemplo es el maniquí de su silueta, de frente y con los brazos separados.
+            En el celular la figura es más chica para que la lista no quede de dos palabras por línea. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-[4px] bg-paper-deep p-3 sm:gap-5 sm:p-4">
           <Image
             src={`/siluetas/${silhouette ?? "reloj"}.webp`}
             alt="Ejemplo de pose: de pie, de frente, con los brazos a los costados"
             width={330}
             height={800}
-            className="h-44 w-auto"
+            className="h-32 w-auto sm:h-44"
           />
           <div className="text-sm">
             <p className="font-medium">Así sale mejor</p>
@@ -266,7 +267,7 @@ export function PhotoView({
           <span>
             Acepto que mi foto se envíe a un servicio de inteligencia artificial solo para generar la prueba. Lliw
             Collection no la guarda en su servidor: se borra apenas se genera la imagen. Mis datos están protegidos por
-            la Ley N.° 29733.{" "}
+            la Ley N.&#8288;°&nbsp;29733.{" "}
             <Link href="/privacidad" className="text-wine underline underline-offset-2">
               Ver política de privacidad
             </Link>

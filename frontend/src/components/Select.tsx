@@ -119,7 +119,7 @@ export function Select({
   };
 
   return (
-    <div ref={root} className="relative">
+    <div ref={root} className="relative min-w-0">
       <button
         ref={button}
         id={id}
@@ -139,7 +139,7 @@ export function Select({
           open ? "border-wine" : "border-line-strong hover:border-ink"
         }`}
       >
-        <span className={`truncate ${current && !current.disabled ? "text-ink" : "text-mute"}`}>
+        <span className={`min-w-0 [overflow-wrap:anywhere] ${current && !current.disabled ? "text-ink" : "text-mute"}`}>
           {current ? current.label : placeholder}
         </span>
         <ChevronDown
@@ -178,7 +178,7 @@ export function Select({
                     : `cursor-pointer ${i === active ? "bg-blush" : ""} ${isSel ? "font-medium text-wine" : "text-ink"}`
                 }`}
               >
-                <span>{o.label}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span>
                 {isSel && <Check aria-hidden size={16} className="shrink-0" />}
               </li>
             );

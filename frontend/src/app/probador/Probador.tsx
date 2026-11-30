@@ -41,15 +41,40 @@ export function Probador() {
 
   // En el celular el visor queda arriba de las prendas: mientras no se ve, un botón flotante lleva a él
   // (en vez de saltar solo a cada prenda elegida).
+  // Al llegar al pie de página se esconde: si no, tapaba sus últimas líneas (© y la ley de datos).
   const [viewerHidden, setViewerHidden] = useState(false);
+  const [footerShown, setFooterShown] = useState(false);
   useEffect(() => {
     const el = viewer.current;
     if (!el) return;
     const io = new IntersectionObserver(([e]) => setViewerHidden(!e.isIntersecting), { threshold: 0.15 });
     io.observe(el);
-    return () => io.disconnect();
+    const foot = document.querySelector("footer");
+    const fo = new IntersectionObserver(([e]) => setFooterShown(e.isIntersecting));
+    if (foot) fo.observe(foot);
+    return () => {
+      io.disconnect();
+      fo.disconnect();
+    };
   }, []);
   const showViewer = () => viewer.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+  // En escritorio el visor queda fijo al bajar (mientras se eligen prendas) solo si cabe entero en la
+  // pantalla, debajo del menú. Se mide de verdad: sin foto, la explicación es más alta que el visor con foto
+  // y el botón «Subir mi foto» quedaba fuera de la pantalla hasta llegar al final de la página.
+  const [fits, setFits] = useState(false);
+  useEffect(() => {
+    const el = viewer.current;
+    if (!el) return;
+    const check = () => setFits(el.offsetHeight <= window.innerHeight - 112);
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    window.addEventListener("resize", check);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("resize", check);
+    };
+  }, []);
 
   const names = lookLines(outfit, fullCatalog(customItems)).map((l) => l.name);
   const extras = [
@@ -65,14 +90,8 @@ export function Probador() {
   ];
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
-      {/* Fija al bajar (mientras se eligen prendas) solo si cabe entera en la pantalla: si no, sus opciones
-          de abajo (silueta, ajuste) quedaban cortadas y no había cómo verlas. */}
-      <div
-        ref={viewer}
-        data-reveal
-        className="scroll-mt-20 lg:self-start lg:[@media(min-height:760px)]:sticky lg:[@media(min-height:760px)]:top-24"
-      >
+    <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
+      <div ref={viewer} data-reveal className={`scroll-mt-20 lg:self-start ${fits ? "lg:sticky lg:top-24" : ""}`}>
         <div role="tablist" aria-label="Cómo ver tu look" className="mb-3 grid grid-cols-2 rounded-[4px] border border-line bg-card p-1">
           {tabs.map(([v, label, Icon]) => (
             <button
@@ -83,7 +102,7 @@ export function Probador() {
               aria-selected={view === v}
               aria-controls="visor"
               onClick={() => setView(v)}
-              className={`press inline-flex min-h-11 items-center justify-center gap-2 rounded-[3px] px-3 py-2 text-[0.95rem] ${
+              className={`press inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[3px] px-2 py-2 text-[0.95rem] sm:gap-2 sm:px-3 ${
                 view === v ? "bg-wine text-on-wine" : "text-ink hover:bg-blush"
               }`}
             >
@@ -106,7 +125,7 @@ export function Probador() {
         </div>
       </div>
 
-      {viewerHidden && names.length > 0 && (
+      {viewerHidden && !footerShown && names.length > 0 && (
         <button
           type="button"
           onClick={showViewer}

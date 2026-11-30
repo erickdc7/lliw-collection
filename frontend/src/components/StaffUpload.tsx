@@ -63,7 +63,7 @@ export function StaffUpload() {
         este navegador; para que las vean las clientas hay que agregarlas al catálogo del proyecto
         (src/data/catalog.json).
       </p>
-      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+      <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div>
           <Label htmlFor="cT">Tipo</Label>
           <Select

@@ -163,7 +163,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-28 bg-cover text-on-cover">
       <div className="mx-auto max-w-7xl px-4 pt-14 sm:px-6">
-        <div data-reveal-items className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div data-reveal-items className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <p className="font-display text-2xl leading-tight">Tu color, tu medida, tu estilo.</p>
             <p className="mt-3 max-w-[34ch] text-sm text-on-cover-mute">
@@ -206,7 +206,7 @@ export function SiteFooter() {
         </p>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-on-cover/15 py-5 text-xs text-on-cover-mute">
           <p>© Lliw Collection</p>
-          <p>Tus datos están protegidos por la Ley N.° 29733.</p>
+          <p>Tus datos están protegidos por la Ley N.&#8288;°&nbsp;29733.</p>
         </div>
       </div>
     </footer>

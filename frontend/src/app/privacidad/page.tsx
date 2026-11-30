@@ -45,7 +45,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Tus derechos",
     body: [
-      "Conforme a la Ley N.° 29733, Ley de Protección de Datos Personales, puedes pedir en cualquier momento acceder a tus datos, corregirlos, borrarlos u oponerte a su uso. Escríbenos por WhatsApp y lo atendemos.",
+      "Conforme a la Ley N.\u2060°\u00a029733, Ley de Protección de Datos Personales, puedes pedir en cualquier momento acceder a tus datos, corregirlos, borrarlos u oponerte a su uso. Escríbenos por WhatsApp y lo atendemos.",
     ],
   },
 ];
@@ -55,7 +55,7 @@ export default function PrivacidadPage() {
     <div className="mx-auto max-w-7xl px-4 pt-10 sm:px-6 sm:pt-14">
       <div className="max-w-3xl">
         <PageIntro title="Política de privacidad">
-          Tus datos están protegidos por la Ley N.° 29733. Aquí te contamos, sin
+          Tus datos están protegidos por la Ley N.&#8288;°&nbsp;29733. Aquí te contamos, sin
           letra chica, qué pasa con tus fotos y tus datos en esta web.
         </PageIntro>
         <div data-reveal-items className="space-y-8">

@@ -78,7 +78,7 @@ const STEPS = [
 export function Journey() {
   return (
     <section aria-labelledby="pasos" className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="lg:sticky lg:top-28 lg:self-start">
           <h2 id="pasos" data-reveal="title" className="text-[clamp(2.1rem,4.4vw,3.4rem)]">
             Asesoría Lliw, en tres pasos
@@ -95,7 +95,7 @@ export function Journey() {
                 data-stitch
                 // Entre 1024 y 1279 px la columna de pasos es angosta: la imagen se achica para que el texto no
                 // quede en renglones de ~30 letras.
-                className="group relative grid gap-5 py-8 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,15rem)] sm:gap-6 lg:grid-cols-[3rem_minmax(0,1fr)_minmax(0,12rem)] xl:grid-cols-[3rem_minmax(0,1fr)_minmax(0,15rem)]"
+                className="group relative grid grid-cols-1 gap-5 py-8 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,15rem)] sm:gap-6 lg:grid-cols-[3rem_minmax(0,1fr)_minmax(0,12rem)] xl:grid-cols-[3rem_minmax(0,1fr)_minmax(0,15rem)]"
               >
                 <Seam />
                 <span data-stitch-in aria-hidden className="tabular font-display text-3xl text-wine">

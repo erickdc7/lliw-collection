@@ -119,7 +119,7 @@ export function GarmentPicker({ onPicked, initialTab = "taller" }: { onPicked?: 
             type="button"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`-mb-px border-b-2 px-3 py-2.5 text-[0.95rem] transition-colors ${
+            className={`-mb-px border-b-2 px-1 py-2.5 text-[0.95rem] transition-colors sm:px-3 ${
               tab === t ? "border-wine font-medium text-wine-deep" : "border-transparent text-mute hover:text-ink"
             }`}
           >
@@ -168,11 +168,11 @@ export function GarmentPicker({ onPicked, initialTab = "taller" }: { onPicked?: 
                       on ? "border-wine bg-blush/60" : "border-line hover:border-line-strong"
                     }`}
                   >
-                    {/* Las dos etiquetas van en una sola fila: «Puesta» a la derecha y «Va con tu paleta» a la
-                        izquierda. Si la tarjeta es angosta, la de la paleta pasa a dos líneas en vez de quedar
-                        tapada. */}
+                    {/* Las dos etiquetas van en una fila: «Va con tu paleta» a la izquierda y «Puesta» a la
+                        derecha. Si la tarjeta es angosta (celular chico), «Puesta» baja a la fila de abajo en vez
+                        de apretar a la otra hasta dejarla de una palabra por línea. */}
                     {(l.palette || on) && (
-                      <span className="absolute inset-x-2 top-2 flex items-start gap-1">
+                      <span className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1">
                         {l.palette && (
                           <span className="min-w-0 rounded-[1px] bg-card px-1.5 py-0.5 text-[0.7rem] leading-tight text-ink shadow-sm">
                             Va con tu paleta

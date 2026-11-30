@@ -88,7 +88,7 @@ const SECTIONS: { title: string; body: ReactNode[] }[] = [
     title: "Tus datos personales",
     body: [
       <>
-        Tus fotos y tus datos están protegidos por la Ley N.° 29733, Ley de Protección de Datos Personales. Te
+        Tus fotos y tus datos están protegidos por la Ley N.&#8288;°&nbsp;29733, Ley de Protección de Datos Personales. Te
         contamos qué hacemos con ellos en nuestra{" "}
         <Link href="/privacidad" className={linkClass}>
           Política de privacidad
