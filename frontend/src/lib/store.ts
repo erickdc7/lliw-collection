@@ -4,11 +4,8 @@ import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
 import { del, get, set } from "idb-keyval";
 import {
-  DEFAULT_MEASURES,
   SEASONS,
   type CatalogItem,
-  type HeightKey,
-  type Measures,
   type SeasonName,
   type SilhouetteKey,
   type Slot,
@@ -24,14 +21,21 @@ export type SkinResult = {
   undertone: "cálido" | "frío" | "neutro";
   /** Contraste entre piel, cabello y ojos. */
   contrast?: "alto" | "medio" | "bajo";
+  /** Si el subtono es neutro: hacia dónde tira. */
+  lean?: "cálido" | "frío";
+  /** Estación vecina cuando el resultado quedó cerca del límite. */
+  near?: SeasonName;
+  /** Test hecho sin foto: solo con respuestas (menos preciso). */
+  noPhoto?: boolean;
 };
 
+/** Look vacío: la clienta lo arma desde cero (los colores son los que se usan al elegir un diseño). */
 export const DEFAULT_OUTFIT: Outfit = {
   mode: "sep",
-  bz: { k: "entallado", c: 0 },
-  tp: { k: "camisera", c: 7 },
-  bt: { k: "recto", c: 6 },
-  dr: { k: "recto", c: 0 },
+  bz: { k: "ninguno", c: 0 },
+  tp: { k: "ninguno", c: 7 },
+  bt: { k: "ninguno", c: 6 },
+  dr: { k: "ninguno", c: 0 },
 };
 
 type State = {
@@ -39,8 +43,6 @@ type State = {
   skin: SkinResult | null;
   hair: string;
   silhouette: SilhouetteKey | null;
-  height: HeightKey | null;
-  measures: Measures;
   ease: number;
   outfit: Outfit;
   code: string | null;
@@ -49,8 +51,6 @@ type State = {
 
   setResult: (season: SeasonName, skin: SkinResult, hair: string) => void;
   setSilhouette: (s: SilhouetteKey) => void;
-  setHeight: (h: HeightKey | null) => void;
-  setMeasures: (m: Partial<Measures>) => void;
   setEase: (e: number) => void;
   setOutfit: (fn: (o: Outfit) => Outfit) => void;
   setCode: (code: string) => void;
@@ -72,8 +72,6 @@ export const useLliw = create<State>()(
       skin: null,
       hair: "#2B1B14",
       silhouette: null,
-      height: null,
-      measures: DEFAULT_MEASURES,
       ease: 1,
       outfit: DEFAULT_OUTFIT,
       code: null,
@@ -94,8 +92,6 @@ export const useLliw = create<State>()(
           },
         })),
       setSilhouette: (silhouette) => setState({ silhouette }),
-      setHeight: (height) => setState({ height }),
-      setMeasures: (m) => setState((s) => ({ measures: { ...s.measures, ...m } })),
       setEase: (ease) => setState({ ease }),
       setOutfit: (fn) => setState((s) => ({ outfit: fn(s.outfit) })),
       setCode: (code) => setState({ code }),
