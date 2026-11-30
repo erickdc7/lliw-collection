@@ -1,48 +1,100 @@
+/* Hallmark · job: try (test de color gratis) · shape: custom, muestrario de telas · genre: editorial · theme: custom (impeccable direction: Muestrario de telas, seed:373949e7b56b3240) · signature: hileras de telas por estación que se levantan al tocarlas · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V4 · weakest: imagery, no hay fotos reales del taller ni de telas; las telas se dibujan con su color real del catálogo y una trama de sarga */
 @import "tailwindcss";
 
-/* Lliw Collection: vino de la marca sobre papel de patronaje frío, tinta casi negra. */
+/*
+ * Lliw Collection: el muestrario de telas del taller.
+ * Cartulina gris como fondo, etiquetas blancas impresas, telas del catálogo con borde de tijera
+ * picadora y el vino de la marca como sello de la acción. La tapa del muestrario (carbón) es el pie.
+ */
 :root {
-  --paper: #fbf9f9;
-  --card: #ffffff;
-  --blush: #f4e8ea;
-  --line: #e6d7da;
-  --ink: #1d1316;
-  --mute: #6b585d;
-  --wine: #7b0d26;
-  --wine-deep: #520819;
-  --on-wine: #fbeef1;
-  --on-wine-mute: #e3bfc8;
-  --ok: #1e7a4c;
-  --warn: #9a5800;
-  --bad: #b3261e;
+  /* Hoja del muestrario */
+  --paper: #dedcd7;
+  --paper-deep: #d2d0ca;
+  --card: #f7f7f5;
+  --blush: #e9e7e2;
+  --line: #c3c0b9;
+  --line-strong: #7d786f;
+  --ink: #1c1a18;
+  --mute: #55504a;
+  /* Sello de la marca */
+  --wine: #7a0e25;
+  --wine-deep: #57091a;
+  --on-wine: #f7f7f5;
+  --on-wine-mute: #e7c9cf;
+  /* Tapa del muestrario */
+  --cover: #23211f;
+  --on-cover: #e9e7e2;
+  --on-cover-mute: #aaa59d;
+  /* Telas del catálogo */
+  --fab-azul: #1e2a4a;
+  --fab-plomo: #6d7076;
+  --fab-perla: #e6e1d8;
+  --fab-camel: #b48a5a;
+  --fab-negro: #16130f;
+  --on-azul-mute: #c9d0e2;
+  /* Metales (remache del abanico de la paleta) y cinta métrica */
+  --gold-hi: #f6e3a1;
+  --gold: #b48c2c;
+  --gold-lo: #6f5212;
+  --silver-hi: #fbfbfc;
+  --silver: #a8aeb6;
+  --silver-lo: #5f656d;
+  --tape: #e8d49a;
+  --tape-ink: #3a2a12;
+  /* Estados */
+  --ok: #1e6b44;
+  --warn: #8a4f00;
+  --bad: #a3231b;
   color-scheme: light;
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-paper-deep: var(--paper-deep);
   --color-card: var(--card);
   --color-blush: var(--blush);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-mute: var(--mute);
   --color-wine: var(--wine);
   --color-wine-deep: var(--wine-deep);
   --color-on-wine: var(--on-wine);
   --color-on-wine-mute: var(--on-wine-mute);
+  --color-cover: var(--cover);
+  --color-on-cover: var(--on-cover);
+  --color-on-cover-mute: var(--on-cover-mute);
+  --color-fab-azul: var(--fab-azul);
+  --color-fab-plomo: var(--fab-plomo);
+  --color-fab-perla: var(--fab-perla);
+  --color-fab-camel: var(--fab-camel);
+  --color-fab-negro: var(--fab-negro);
+  --color-on-azul-mute: var(--on-azul-mute);
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-bad: var(--bad);
-  --font-sans: var(--font-jost), system-ui, sans-serif;
-  --font-display: var(--font-bodoni), "Didot", Georgia, serif;
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-display: var(--font-marcellus), Georgia, serif;
+  /* Tela cortada: esquinas casi rectas. */
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 5px;
+  --radius-3xl: 6px;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: clip;
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-gutter: stable;
 }
 
 body {
+  overflow-x: clip;
   background: var(--paper);
   color: var(--ink);
   font-family: var(--font-sans);
@@ -50,6 +102,7 @@ body {
   line-height: 1.6;
   caret-color: var(--wine);
   accent-color: var(--wine);
+  font-feature-settings: "ss01";
 }
 
 ::selection {
@@ -60,128 +113,275 @@ body {
 :focus-visible {
   outline: 2px solid var(--wine);
   outline-offset: 3px;
-  border-radius: 4px;
+  border-radius: 2px;
+  transition: none;
 }
 
 a {
-  text-underline-offset: 0.2em;
+  text-underline-offset: 0.22em;
   text-decoration-thickness: 1px;
+}
+
+/* Todo lo que se puede tocar muestra la mano (Tailwind 4 deja los botones con la flecha). */
+a[href],
+button,
+summary,
+select,
+label:has(input[type="file"]),
+label:has(input[type="checkbox"]),
+input[type="checkbox"],
+input[type="radio"],
+[role="button"],
+[role="tab"] {
+  cursor: pointer;
+}
+:is(button, select, input):disabled,
+label:has(input:disabled) {
+  cursor: not-allowed;
 }
 
 h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.005em;
   text-wrap: balance;
+  overflow-wrap: break-word;
+  min-width: 0;
 }
 
 p {
   text-wrap: pretty;
 }
 
-html {
-  scrollbar-color: #c9b3b8 transparent;
-}
-
-/* Muestra de tela: borde de tijera dentada (pinking shears). */
-.pinked {
-  --z: 5px;
-  mask:
-    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--z)) 100%;
-}
-
-/* Cinta métrica: marcas cada centímetro y cada cinco. */
-.tape {
-  background-color: #f2d98b;
-  background-image:
-    repeating-linear-gradient(to right, #3a2a12 0 1px, transparent 1px 50px),
-    repeating-linear-gradient(to right, #3a2a12 0 1px, transparent 1px 10px);
-  background-size:
-    100% 55%,
-    100% 30%;
-  background-repeat: repeat-x;
-  background-position:
-    0 0,
-    0 0;
-}
-
-.tape-v {
-  background-color: #f2d98b;
-  background-image:
-    repeating-linear-gradient(to bottom, #3a2a12 0 1px, transparent 1px 50px),
-    repeating-linear-gradient(to bottom, #3a2a12 0 1px, transparent 1px 10px);
-  background-size:
-    60% 100%,
-    32% 100%;
-  background-repeat: no-repeat;
-}
-
 .tabular {
   font-variant-numeric: tabular-nums;
 }
 
-/* Controles nativos con el vocabulario de la marca. */
+/* Borde de tijera picadora (dientes de 5 px) en el canto de abajo de una tela. */
+.pinked {
+  --z: 5px;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(2 * var(--z)) 100%;
+}
+/* Picado en los cuatro cantos: una muestra suelta. */
+.pinked-all {
+  --z: 6px;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% 100% / calc(2 * var(--z)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) 50% 0 / calc(2 * var(--z)) 51% repeat-x;
+}
+
+/*
+ * Tela que se mueve (se levanta al tocarla): el diente se dibuja con un degradado bajo el borde, no con
+ * una máscara. Con máscara, al animarse el navegador la pasa a otra capa y por un instante el borde
+ * dentado se ve como una línea recta. Requiere --c con el color de la tela.
+ */
+.swatch-cut {
+  position: relative;
+  background-color: var(--c);
+}
+.swatch-cut::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  height: 5px;
+  background: conic-gradient(from -45deg at bottom, var(--c) 90deg, #0000 0) 50% 0 / 10px 100% repeat-x;
+}
+
+/* La misma tela con el diente arriba: las tiras del abanico de la paleta (su punta es el canto picado). */
+.swatch-top {
+  position: relative;
+  background-color: var(--c);
+}
+.swatch-top::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 5px;
+  background: conic-gradient(from 135deg at top, var(--c) 90deg, #0000 0) 50% 100% / 10px 100% repeat-x;
+}
+
+/* Cinta métrica horizontal (Estilo y cortes): marcas cada 10 px y una más larga cada 50 px. */
+.tape-h {
+  background-color: var(--tape);
+  background-image:
+    repeating-linear-gradient(to right, var(--tape-ink) 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(to right, var(--tape-ink) 0 1px, transparent 1px 10px);
+  background-size:
+    100% 70%,
+    100% 38%;
+  background-repeat: no-repeat;
+  box-shadow: 0 1px 2px rgb(28 26 24 / 0.25);
+}
+
+/* Trama de sarga: la tela se ve tejida y no pintada. */
+.weave {
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.055) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.045) 0 1px, transparent 1px 5px);
+}
+
+/* Etiqueta impresa pegada sobre la tela. */
+.ref-label {
+  background: var(--card);
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.3;
+  padding: 0.3rem 0.5rem;
+  border-radius: 1px;
+  box-shadow: 0 1px 2px rgb(28 26 24 / 0.18);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Controles nativos con el vocabulario del muestrario. */
 .field {
   width: 100%;
+  min-height: 46px;
   appearance: none;
   background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
   padding: 0.65rem 0.85rem;
   font: inherit;
   color: var(--ink);
-  transition: border-color 160ms;
+  transition: border-color 160ms var(--ease-out);
+}
+.field::placeholder {
+  color: var(--mute);
 }
 .field:hover {
-  border-color: #cdb6bb;
+  border-color: var(--ink);
 }
 .field:focus-visible {
   border-color: var(--wine);
   outline-offset: 1px;
 }
 select.field {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237b0d26' stroke-width='1.6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%237a0e25' stroke-width='1.6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.85rem center;
   padding-right: 2.25rem;
 }
 
-/* Deslizador con cinta métrica, usado para girar la figura. */
-.tape-range {
-  appearance: none;
-  width: 100%;
-  height: 34px;
-  border-radius: 4px;
-  cursor: grab;
+input[type="checkbox"] {
+  accent-color: var(--wine);
 }
-.tape-range:active {
-  cursor: grabbing;
+
+/* Cinta métrica (vertical), usada junto al maniquí. */
+.tape-v {
+  background-color: var(--tape);
+  background-image:
+    repeating-linear-gradient(to bottom, var(--tape-ink) 0 1px, transparent 1px 50px),
+    repeating-linear-gradient(to bottom, var(--tape-ink) 0 1px, transparent 1px 10px);
+  background-size:
+    60% 100%,
+    32% 100%;
+  background-repeat: no-repeat;
 }
-.tape-range::-webkit-slider-thumb {
-  appearance: none;
-  width: 6px;
-  height: 46px;
-  border-radius: 3px;
-  background: var(--wine);
-  box-shadow: 0 2px 6px #52081955;
+
+/* Presión de botón (Emil): respuesta inmediata al toque. */
+.press {
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    border-color 160ms var(--ease-out),
+    color 160ms var(--ease-out);
 }
-.tape-range::-moz-range-thumb {
-  width: 6px;
-  height: 46px;
-  border: 0;
-  border-radius: 3px;
-  background: var(--wine);
+.press:active {
+  transform: scale(0.97);
+}
+
+/*
+ * Animación de carga del logo («la aguja confecciona el logo»). Solo existe cuando el script del <head>
+ * la activa: portada, primera vez de la visita y sin «reducir movimiento». Mientras dura, la página no
+ * se desplaza y el logo del menú espera a que llegue el de la animación.
+ */
+[data-intro="on"] #intro {
+  display: flex !important;
+}
+/* El bloqueo va en <html> (el que desplaza la página) y se suelta al empezar la salida, antes de medir
+   dónde está el logo del menú: así, aparezca o no la barra lateral, el logo de la animación cae encima. */
+[data-intro="on"]:not([data-intro-exit]) {
+  overflow: hidden;
+}
+[data-intro="on"] header a[aria-label="Lliw Collection, inicio"] img {
+  visibility: hidden;
+}
+#intro:not([data-loaded]) [data-logo] svg {
+  visibility: hidden;
+}
+
+/*
+ * Apariciones al llegar a cada sección (components/ScrollReveal.tsx): parten ocultas solo con JavaScript
+ * y movimiento permitido. Si el script no llega a correr, el <head> agrega .reveal-off y todo se ve.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html.js:not(.reveal-off) :is([data-reveal], [data-reveal-items] > *):not([data-revealed], svg *) {
+    opacity: 0;
+  }
+  /* Pasos cosidos (components/home/Stitched.tsx): la costura y su contenido esperan a la aguja. */
+  html.js:not(.reveal-off) [data-stitch]:not([data-stitched]) [data-stitch-in] {
+    opacity: 0;
+  }
+  html.js:not(.reveal-off) [data-stitch]:not([data-stitched]) [data-seam-sewn] {
+    clip-path: inset(-2px 100% -2px 0);
+  }
+  /* Página 404 (components/MissingTape.tsx): la cinta parte corrida y la tiza sin marcar, hasta que GSAP
+     toma el relevo (data-armed). Sin esto, la cinta se vería un instante ya en 404 y saltaría atrás. */
+  html.js:not(.reveal-off) [data-tape]:not([data-armed]) [data-tape-strip] {
+    translate: calc(var(--run) * var(--cm)) 0;
+  }
+  html.js:not(.reveal-off) [data-tape]:not([data-armed]) [data-chalk-mark] {
+    scale: 1 0;
+  }
+  html.js:not(.reveal-off) [data-tape]:not([data-armed]) [data-cm-mark] {
+    fill: var(--tape-ink);
+  }
+}
+
+/* Pespunte: puntadas de 6 px con 4 px de separación, del color del texto. */
+.seam-stitch {
+  background: repeating-linear-gradient(to right, currentColor 0 6px, transparent 6px 10px);
+}
+
+/* Menú del celular: se despliega desde arriba como una hoja. */
+@keyframes menu-in {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* Entrada de la portada: oculta solo cuando hay JavaScript; si GSAP no llega, aparece igual a los 2,5 s. */
+.js [data-enter] {
+  visibility: hidden;
+  animation: enter-fallback 0s 2.5s forwards;
+}
+@keyframes enter-fallback {
+  to {
+    visibility: visible;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .js [data-enter] {
+    visibility: visible;
+    animation: none;
+  }
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
-    scroll-behavior: auto !important;
   }
 }

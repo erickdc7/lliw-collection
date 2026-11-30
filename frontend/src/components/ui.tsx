@@ -1,16 +1,17 @@
 import Link from "next/link";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, HTMLAttributes, ReactNode } from "react";
 
 type Variant = "wine" | "line" | "ghost" | "light" | "onWine";
 
+/* Botones como etiquetas cortadas: casi rectos, 48 px de alto, presión al tocar. */
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-[0.95rem] font-medium transition-[background-color,color,border-color,transform] duration-150 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 select-none";
+  "press inline-flex min-h-12 items-center justify-center gap-2 rounded-[3px] px-5 py-2.5 text-[0.95rem] font-medium select-none disabled:pointer-events-none disabled:opacity-45";
 const variants: Record<Variant, string> = {
-  wine: "bg-wine text-on-wine hover:bg-wine-deep shadow-[0_6px_16px_-8px_#52081999]",
-  line: "border border-wine/35 text-wine hover:border-wine hover:bg-blush",
+  wine: "bg-wine text-on-wine hover:bg-wine-deep shadow-[0_8px_18px_-10px_rgb(87_9_26/0.7)]",
+  line: "border border-ink text-ink hover:bg-ink hover:text-card",
   ghost: "text-wine hover:bg-blush",
-  light: "bg-on-wine text-wine-deep hover:bg-white shadow-[0_8px_20px_-10px_#00000080]",
-  onWine: "border border-on-wine/40 text-on-wine hover:border-on-wine hover:bg-white/10",
+  light: "bg-card text-ink hover:bg-white shadow-[0_8px_20px_-12px_rgb(0_0_0/0.5)]",
+  onWine: "border border-on-wine/55 text-on-wine hover:bg-white/10",
 };
 
 export const btn = (v: Variant = "wine", extra = "") => `${base} ${variants[v]} ${extra}`;
@@ -31,9 +32,15 @@ export function ButtonLink({
   return <Link className={btn(variant, className)} {...p} />;
 }
 
-export function Panel({ className = "", children }: { className?: string; children: ReactNode }) {
+/** Hoja blanca pegada sobre la cartulina del muestrario. */
+export function Panel({ className = "", children, ...rest }: HTMLAttributes<HTMLDivElement> & { "data-reveal"?: boolean | string }) {
   return (
-    <div className={`rounded-2xl border border-line bg-card p-5 sm:p-6 ${className}`}>{children}</div>
+    <div
+      className={`rounded-[4px] border border-line bg-card p-5 shadow-[0_1px_2px_rgb(28_26_24/0.08)] sm:p-6 ${className}`}
+      {...rest}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -45,11 +52,18 @@ export function Label({ htmlFor, children }: { htmlFor?: string; children: React
   );
 }
 
+/** Encabezado de cada hoja: título grande y una línea que dice qué se hace aquí. */
 export function PageIntro({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <header className="mb-8 max-w-[62ch] sm:mb-10">
-      <h1 className="text-[clamp(2.1rem,5vw,3.4rem)] text-ink">{title}</h1>
-      {children && <div className="mt-3 text-[1.05rem] text-mute">{children}</div>}
+    <header className="mb-6 border-b border-line pb-5 sm:mb-10 sm:pb-8">
+      <h1 data-reveal="title" className="max-w-[18ch] text-[clamp(2.1rem,6vw,4.25rem)] text-ink">
+        {title}
+      </h1>
+      {children && (
+        <div data-reveal className="mt-3 max-w-[60ch] text-mute sm:mt-4 sm:text-[1.05rem]">
+          {children}
+        </div>
+      )}
     </header>
   );
 }

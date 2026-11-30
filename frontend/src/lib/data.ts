@@ -67,12 +67,98 @@ export const SEASONS: Record<
   },
 };
 
+/**
+ * Color natural del cabello (sin tinte). `temp`: cuánto apunta a cálido (+) o frío (−); el negro y el
+ * castaño oscuro no dicen mucho de la temperatura. El `hex` da la claridad para el contraste.
+ */
 export const HAIR_OPTIONS = [
-  { hex: "#2B1B14", name: "Castaño oscuro" },
-  { hex: "#0F0C0B", name: "Negro" },
-  { hex: "#8A5A32", name: "Castaño claro" },
-  { hex: "#C9A15B", name: "Rubio" },
-  { hex: "#9A3B1E", name: "Cobrizo" },
+  { id: "negro", hex: "#141113", name: "Negro", temp: 0 },
+  { id: "castano-oscuro", hex: "#2B1B14", name: "Castaño oscuro", temp: 0 },
+  { id: "castano-dorado", hex: "#7A4E2A", name: "Castaño claro con reflejos dorados o rojizos", temp: 1 },
+  { id: "castano-cenizo", hex: "#6B5C50", name: "Castaño claro cenizo (sin reflejos)", temp: -1 },
+  { id: "rubio-dorado", hex: "#C9A15B", name: "Rubio dorado o miel", temp: 1 },
+  { id: "rubio-ceniza", hex: "#B9AD93", name: "Rubio ceniza", temp: -1 },
+  { id: "pelirrojo", hex: "#A8441F", name: "Pelirrojo o cobrizo", temp: 2 },
+  { id: "canoso", hex: "#BDBAB6", name: "Canoso o blanco", temp: -0.5 },
+] as const;
+export type HairId = (typeof HAIR_OPTIONS)[number]["id"];
+
+/**
+ * Tono de piel según la clienta. La foto mide bien si la piel tira a amarillo o a rosado, pero su
+ * claridad depende mucho de la exposición de la cámara (una foto un poco más oscura parece otra
+ * piel); esta respuesta la estabiliza. `L`: claridad típica (0 negro – 100 blanco).
+ */
+export const SKIN_OPTIONS = [
+  { id: "muy-clara", name: "Muy clara (se quema fácil con el sol)", L: 78 },
+  { id: "clara", name: "Clara", L: 70 },
+  { id: "trigueña-clara", name: "Trigueña clara", L: 62 },
+  { id: "trigueña", name: "Trigueña", L: 55 },
+  { id: "morena", name: "Morena", L: 46 },
+  { id: "morena-oscura", name: "Morena oscura", L: 36 },
+] as const;
+export type SkinId = (typeof SKIN_OPTIONS)[number]["id"];
+
+/** Color de muestra de cada tono de piel, para el test sin foto (solo se usa para pintar la muestra). */
+export const SKIN_SWATCH: Record<SkinId, string> = {
+  "muy-clara": "#f1d6c4",
+  clara: "#e6c0a4",
+  "trigueña-clara": "#d3a482",
+  trigueña: "#be8966",
+  morena: "#9b6a4b",
+  "morena-oscura": "#6d4833",
+};
+
+/**
+ * Test sin foto (Ley N.° 29733: alternativa para quien no quiere usar su foto). La foto y las telas
+ * decían si la piel tira a cálida o a fría; sin ellas se usan dos preguntas clásicas de colorimetría.
+ * `temp` como en el cabello: + cálido, − frío.
+ */
+export const VEIN_OPTIONS = [
+  { id: "verdes", name: "Verdes o verde oliva", temp: 1 },
+  { id: "azules", name: "Azules o moradas", temp: -1 },
+  { id: "mixtas", name: "De los dos colores, o no sé", temp: 0 },
+] as const;
+export type VeinId = (typeof VEIN_OPTIONS)[number]["id"];
+
+export const METAL_OPTIONS = [
+  { id: "oro", name: "Las doradas", temp: 1 },
+  { id: "plata", name: "Las plateadas", temp: -1 },
+  { id: "ambos", name: "Las dos por igual, o no sé", temp: 0 },
+] as const;
+export type MetalId = (typeof METAL_OPTIONS)[number]["id"];
+
+/** Color de ojos. `L`: claridad típica del iris (para el contraste); `temp` como en el cabello. */
+export const EYE_OPTIONS = [
+  { id: "oscuro", name: "Negros o café oscuro", L: 22, temp: 0 },
+  { id: "miel", name: "Café claro o miel", L: 38, temp: 1 },
+  { id: "avellana", name: "Avellana (café con verde)", L: 42, temp: 0.5 },
+  { id: "verde", name: "Verdes", L: 48, temp: 0.5 },
+  { id: "azul", name: "Azules o grises", L: 55, temp: -1 },
+] as const;
+export type EyeId = (typeof EYE_OPTIONS)[number]["id"];
+
+/**
+ * Comparación de telas sobre la foto (como la capa de la asesora). En cada par, `a` es la opción
+ * cálida (o viva) y `b` la fría (o suave); la respuesta vale +1 (a), −1 (b) o 0 (no ve diferencia).
+ */
+export type DrapeId = "metal" | "blanco" | "rosa" | "intensidad";
+/** `stops`: degradado para los metales (brillo de lamé). */
+export type DrapeFill = { name: string; hex: string; stops?: string[] };
+export const DRAPES: { id: DrapeId; title: string; a: DrapeFill; b: DrapeFill }[] = [
+  {
+    id: "metal",
+    title: "Dorado o plateado",
+    a: { name: "Dorado", hex: "#C9A13A", stops: ["#9A7621", "#E6C463", "#B48C2C", "#F0D684", "#8C6A1B"] },
+    b: { name: "Plateado", hex: "#B9BEC6", stops: ["#8D939B", "#E2E5E9", "#A8AEB6", "#F0F2F4", "#858B93"] },
+  },
+  { id: "blanco", title: "Marfil o blanco puro", a: { name: "Marfil", hex: "#F1E4C8" }, b: { name: "Blanco puro", hex: "#FFFFFF" } },
+  { id: "rosa", title: "Coral o fucsia", a: { name: "Coral", hex: "#EE7457" }, b: { name: "Fucsia", hex: "#CF2179" } },
+  {
+    id: "intensidad",
+    title: "Color vivo o color suave",
+    a: { name: "Turquesa vivo", hex: "#009E96" },
+    b: { name: "Verde agua suave", hex: "#86A9A4" },
+  },
 ];
 
 /* ---------- Prendas y diseños ---------- */
@@ -120,6 +206,8 @@ export type CatalogItem = {
   name: string;
   price: number;
   image: string;
+  /** Foto para la IA de prueba: la prenda sola, de frente, 3:4 sobre blanco (si falta, se usa `image`). */
+  tryon?: string;
   imageBack?: string | null;
   /** Conjunto al que pertenece (saco + pantalón). */
   cj?: string;
@@ -148,6 +236,8 @@ export const SILHOUETTES: Record<
     name: string;
     measures: Omit<Measures, "H">;
     desc: string;
+    /** Rasgo principal, corto, para la tarjeta de la silueta. */
+    hint: string;
     blazer: string;
     pants: string;
     avoid: string;
@@ -159,6 +249,7 @@ export const SILHOUETTES: Record<
     name: "Reloj de arena",
     measures: { B: 92, W: 68, C: 96 },
     desc: "Cintura marcada y hombros y caderas equilibrados.",
+    hint: "Cintura marcada",
     blazer: "Blazer entallado de una botonadura, largo a la cadera.",
     pants: "Pantalón de tiro alto, recto o palazzo.",
     avoid: "Cortes cajoneados que tapan la cintura.",
@@ -169,6 +260,7 @@ export const SILHOUETTES: Record<
     name: "Pera",
     measures: { B: 86, W: 70, C: 104 },
     desc: "Caderas más anchas que los hombros.",
+    hint: "Caderas más anchas",
     blazer: "Blazer de hombros estructurados y largo a medio muslo.",
     pants: "Pantalón recto de tiro alto, tela con caída.",
     avoid: "Bolsillos grandes en la cadera y pitillo muy ceñido.",
@@ -179,6 +271,7 @@ export const SILHOUETTES: Record<
     name: "Rectángulo",
     measures: { B: 90, W: 82, C: 92 },
     desc: "Hombros, cintura y caderas de medidas similares.",
+    hint: "Medidas parejas",
     blazer: "Blazer entallado con cintura marcada, o con cinturón.",
     pants: "Pantalón con pinzas y pretina definida.",
     avoid: "Cortes totalmente rectos y sin definición.",
@@ -189,6 +282,7 @@ export const SILHOUETTES: Record<
     name: "Manzana",
     measures: { B: 100, W: 94, C: 96 },
     desc: "Busto y abdomen más llenos, piernas estilizadas.",
+    hint: "Más volumen al centro",
     blazer: "Blazer largo y abierto, con solapa en V, sin entallar la cintura.",
     pants: "Pantalón fluido de tiro medio-alto.",
     avoid: "Telas rígidas con volumen en el abdomen.",
@@ -199,6 +293,7 @@ export const SILHOUETTES: Record<
     name: "Triángulo invertido",
     measures: { B: 102, W: 76, C: 90 },
     desc: "Hombros más anchos que las caderas.",
+    hint: "Hombros más anchos",
     blazer: "Blazer de hombros suaves, sin hombreras y solapa pequeña.",
     pants: "Pantalón palazzo o con pinzas para dar volumen abajo.",
     avoid: "Hombreras marcadas y mangas abullonadas.",

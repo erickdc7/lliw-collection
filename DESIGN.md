@@ -1,0 +1,49 @@
+# Design
+
+Lliw Collection: el muestrario de telas del taller. Cada página es una hoja del muestrario: cartulina gris como fondo, telas reales con borde de tijera picadora, etiquetas blancas impresas y el vino de la marca como sello de la acción. El pie es la tapa del muestrario (carbón).
+
+Fuente de verdad de los tokens: `frontend/src/app/globals.css` (`:root` y `@theme inline`).
+
+## Color
+
+Estrategia: neutros de cartulina más un acento (vino) y campos de tela que cargan secciones enteras.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `--paper` | `#dedcd7` | Cartulina: fondo de todas las páginas |
+| `--paper-deep` | `#d2d0ca` | Fondo de las fichas de prenda |
+| `--card` | `#f7f7f5` | Etiqueta blanca: paneles, campos, avisos |
+| `--blush` | `#e9e7e2` | Hover y estados seleccionados suaves |
+| `--line` / `--line-strong` | `#c3c0b9` / `#7d786f` | Filetes; bordes de campos y costuras punteadas |
+| `--ink` / `--mute` | `#1c1a18` / `#55504a` | Texto principal y secundario |
+| `--wine` / `--wine-deep` | `#7a0e25` / `#57091a` | Sello: acción principal, enlaces, estado activo |
+| `--cover` | `#23211f` | Tapa: pie y menú del celular |
+| `--fab-*` | azul `#1e2a4a`, plomo `#6d7076`, perla `#e6e1d8`, camel `#b48a5a`, negro `#16130f` | Telas del catálogo como campos |
+
+Las telas de las paletas y del catálogo usan su color real (dato, no token). Contraste medido: texto principal 12,7:1, secundario 5,8:1, vino 8:1, blanco sobre vino 10,2:1; todo cumple AA.
+
+## Tipografía
+
+- Títulos: **Marcellus** (400), letras de rótulo grabado. Un solo peso; tamaños con `clamp()`, máximo 5,4rem en la portada.
+- Texto e interfaz: **Hanken Grotesk** (400, 500, 600). Cifras tabulares (`.tabular`) para medidas y referencias.
+- Sin etiquetas en mayúsculas espaciadas ni «eyebrows» sobre los títulos.
+
+## Materiales y componentes
+
+- `.weave`: trama de sarga sobre cualquier tela.
+- `.pinked`: canto inferior de tijera picadora (telas, muestras, paleta del resultado).
+- `.ref-label`: etiqueta impresa pegada sobre una tela.
+- Radios casi rectos (3 a 6 px): tela cortada. Círculos solo para puntos de lista.
+- Botones (`btn` en `components/ui.tsx`): 48 px de alto, 3 px de radio; `wine` (acción principal), `line` (borde tinta), `ghost`, `light`, `onWine`. Todos con `.press` (escala 0,97 al tocar).
+- `Panel`: hoja blanca con borde y sombra mínima. `PageIntro`: título grande con filete inferior.
+- Navegación: enlaces a la izquierda, logo al centro y «Escríbenos» a la derecha. En el celular, botón «Menú» que abre la tapa carbón a pantalla completa.
+- Pie: columnas (Explora, Visítanos, Contacto) y «Lliw Collection» en grande.
+
+## Movimiento
+
+- GSAP (`lib/motion.ts`) solo para tres momentos:
+  - la entrada de la portada, una vez al cargar;
+  - la frase que se tiñe con el scroll (`InkStatement`);
+  - la paleta del resultado, que se despliega tela por tela.
+- Todo lo demás es CSS: hover de 150 a 200 ms con `cubic-bezier(0.23, 1, 0.32, 1)`, la tela que se levanta 2 a 6 px y la foto que crece 1,03.
+- Con «reducir movimiento» nada se desplaza y todo queda visible; sin JavaScript, la portada se ve completa.
