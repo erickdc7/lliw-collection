@@ -10,12 +10,17 @@ export type Analysis = {
   checks: Check[];
   ok: boolean;
   skin: Sample | null;
-  /** Color de ojos (iris), si se detectó el rostro con MediaPipe. */
-  eye?: Sample | null;
   /** Zonas medidas, en píxeles del lienzo 480×640, para dibujarlas sobre la foto. */
   spots?: { x: number; y: number; r: number; hex: string; zone: string }[];
+  /** Rostro en píxeles del lienzo: centro, frente, mentón y ancho (para las telas de comparación). */
+  face?: Face;
+  /** Lo que encontró la malla facial, en píxeles del lienzo: contorno del rostro y una muestra de sus puntos. */
+  mesh?: { oval: [number, number][]; pts: [number, number][] };
+  /** Corrección de luz con el blanco de los ojos (null: no se pudo medir). */
+  light?: { gains: [number, number, number]; cast: "cálida" | "fría" | null; partial?: boolean } | null;
   method: "malla" | "ovalo";
 };
+export type Face = { cx: number; top: number; chin: number; w: number; chinX?: number };
 
 export function toLab(r: number, g: number, b: number): [number, number, number] {
   const f = (c: number) => {
@@ -45,6 +50,54 @@ export function drawCover(
   ctx.canvas.width = tw;
   ctx.canvas.height = th;
   ctx.drawImage(src, (tw - w * r) / 2, (th - h * r) / 2, w * r, h * r);
+}
+
+/** Rostro más chico que esto (fracción del ancho del lienzo) se vuelve a recortar de la foto original. */
+export const ZOOM_BELOW = 0.38;
+/** Ancho mínimo del rostro en la foto original (px) para que el recorte tenga detalle suficiente. */
+const ZOOM_MIN_PX = 100;
+
+/**
+ * Fotos de cuerpo entero o de medio cuerpo: el rostro queda chico en el lienzo de 480×640, pero la
+ * foto original suele tener resolución de sobra. Se vuelve a dibujar el lienzo recortando la foto
+ * original alrededor del rostro (con cuello y hombros para la comparación de telas).
+ * `box`: caja del rostro en coordenadas normalizadas del lienzo actual (dibujado con `drawCover`).
+ * Devuelve cuánto se agrandó la foto (px del lienzo por px de la original), o 0 si el rostro es
+ * demasiado chico incluso en la original.
+ */
+export function zoomToFace(
+  ctx: CanvasRenderingContext2D,
+  src: CanvasImageSource,
+  w: number,
+  h: number,
+  box: { x0: number; x1: number; y0: number; y1: number },
+): number {
+  const TW = 480;
+  const TH = 640;
+  const r = Math.max(TW / w, TH / h);
+  const ox = (TW - w * r) / 2;
+  const oy = (TH - h * r) / 2;
+  const x0 = (box.x0 * TW - ox) / r;
+  const x1 = (box.x1 * TW - ox) / r;
+  const y0 = (box.y0 * TH - oy) / r;
+  const fw = x1 - x0;
+  if (fw < ZOOM_MIN_PX) return 0;
+  const cw = fw / 0.46;
+  const ch = (cw * TH) / TW;
+  const sx = (x0 + x1) / 2 - cw / 2;
+  const sy = y0 - ch * 0.18;
+  // Solo la parte del recorte que cae dentro de la foto; el resto queda de un fondo neutro.
+  const ix0 = Math.max(0, sx);
+  const iy0 = Math.max(0, sy);
+  const ix1 = Math.min(w, sx + cw);
+  const iy1 = Math.min(h, sy + ch);
+  const k = TW / cw;
+  ctx.canvas.width = TW;
+  ctx.canvas.height = TH;
+  ctx.fillStyle = "#e9e1dd";
+  ctx.fillRect(0, 0, TW, TH);
+  ctx.drawImage(src, ix0, iy0, ix1 - ix0, iy1 - iy0, (ix0 - sx) * k, (iy0 - sy) * k, (ix1 - ix0) * k, (iy1 - iy0) * k);
+  return k;
 }
 
 export function analyzeFace(ctx: CanvasRenderingContext2D): Analysis {
@@ -103,7 +156,10 @@ export function analyzeFace(ctx: CanvasRenderingContext2D): Analysis {
   else add(0, "Iluminación uniforme.");
 
   const ok = !checks.some((c) => c.level === 2);
-  if (!ok) return { checks, ok, skin: null, method: "ovalo" };
+  // Rostro supuesto: el óvalo guía.
+  const face = { cx: cX, top: cY - ry, chin: cY + ry * 0.92, w: rx * 1.7 };
+  if (!ok) return { checks, ok, skin: null, face, method: "ovalo" };
+  add(1, "Sin corrección de luz: no pudimos ubicar tus ojos. El resultado depende más de la luz de la foto.");
   const rgb = [med(px[0]), med(px[1]), med(px[2])] as const;
   return {
     checks,
@@ -112,6 +168,8 @@ export function analyzeFace(ctx: CanvasRenderingContext2D): Analysis {
       lab: toLab(rgb[0], rgb[1], rgb[2]),
       hex: "#" + rgb.map((v) => Math.round(v).toString(16).padStart(2, "0")).join(""),
     },
+    face,
+    light: null,
     method: "ovalo",
   };
 }
