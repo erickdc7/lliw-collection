@@ -12,8 +12,24 @@ import { useLliw, usePalette, type Outfit } from "@/lib/store";
 
 type Tab = "taller" | "medida";
 type Filter = "todo" | "bz" | "bt" | "cj";
-/** Una tarjeta del taller: una prenda suelta, o un conjunto (saco + pantalón) como una sola. */
-type Look = { id: string; label: string; thumb: string; garments: CatalogItem[]; palette: boolean };
+/**
+ * Una tarjeta del taller: una prenda suelta, o un conjunto (saco + pantalón) como una sola. Como en las
+ * tarjetas del inicio, el modelo va de título y la tela debajo, con su muestra («Blazer sastre Valentina» y
+ * «Azul presidencial»), en vez de «Blazer sastre Valentina · azul presidencial» de corrido.
+ */
+type Look = {
+  id: string;
+  name: string;
+  /** La tela («Negro») o, en un conjunto, «Saco y pantalón». */
+  detail: string;
+  /** Color de la muestra de tela; sin él (prendas subidas por el taller sin color) no se dibuja. */
+  swatch?: string;
+  thumb: string;
+  garments: CatalogItem[];
+  palette: boolean;
+};
+
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const FILTERS: [Filter, string][] = [
   ["todo", "Todo"],
@@ -33,12 +49,25 @@ function buildLooks(catalog: CatalogItem[], paletteIds: Set<string>): Look[] {
       const saco = parts[0];
       looks.push({
         id: `cj-${it.cj}`,
-        label: saco.name.split(" · ")[0],
+        name: saco.name.split(" · ")[0],
+        detail: "Saco y pantalón",
+        swatch: saco.color,
         thumb: saco.image,
         garments: parts,
         palette: paletteIds.has(saco.id),
       });
-    } else looks.push({ id: it.id, label: it.name, thumb: it.image, garments: [it], palette: paletteIds.has(it.id) });
+    } else {
+      const [name, color = ""] = it.name.split(" · ");
+      looks.push({
+        id: it.id,
+        name,
+        detail: capital(color),
+        swatch: it.color,
+        thumb: it.image,
+        garments: [it],
+        palette: paletteIds.has(it.id),
+      });
+    }
   }
   return looks;
 }
@@ -155,7 +184,7 @@ export function GarmentPicker({ onPicked, initialTab = "taller" }: { onPicked?: 
               <Shuffle aria-hidden size={15} /> Sugerirme un look
             </button>
           </div>
-          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className="mt-5 grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4">
             {shown.map((l) => {
               const on = isOn(outfit, l);
               return (
@@ -164,37 +193,54 @@ export function GarmentPicker({ onPicked, initialTab = "taller" }: { onPicked?: 
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggle(l)}
-                    className={`relative flex h-full w-full flex-col rounded-2xl border p-3 text-left transition-colors ${
-                      on ? "border-wine bg-blush/60" : "border-line hover:border-line-strong"
-                    }`}
+                    className="press group flex h-full w-full flex-col text-left"
                   >
-                    {/* Las dos etiquetas van en una fila: «Va con tu paleta» a la izquierda y «Puesta» a la
-                        derecha. Si la tarjeta es angosta (celular chico), «Puesta» baja a la fila de abajo en vez
-                        de apretar a la otra hasta dejarla de una palabra por línea. */}
-                    {(l.palette || on) && (
-                      <span className="absolute inset-x-2 top-2 flex flex-wrap items-start gap-1">
-                        {l.palette && (
-                          <span className="min-w-0 rounded-[1px] bg-card px-1.5 py-0.5 text-[0.7rem] leading-tight text-ink shadow-sm">
-                            Va con tu paleta
-                          </span>
+                    {/* La foto sobre la hoja del muestrario, como en el inicio. Puesta: borde vino alrededor. */}
+                    <span
+                      className={`relative block aspect-[4/5] w-full overflow-hidden rounded-[3px] bg-paper-deep ring-offset-2 ring-offset-card transition-shadow duration-150 ${
+                        on ? "ring-2 ring-wine" : "group-hover:ring-1 group-hover:ring-line-strong"
+                      }`}
+                    >
+                      {/* «Va con tu paleta» a la izquierda y «Puesta» a la derecha, en una fila. En el celular
+                          «Puesta» queda solo con el check (el borde vino ya dice que está puesta): con la palabra,
+                          las dos etiquetas se apilaban y tapaban los hombros de la prenda. */}
+                      {(l.palette || on) && (
+                        <span className="absolute inset-x-2 top-2 z-10 flex flex-wrap items-start gap-1">
+                          {l.palette && (
+                            <span className="rounded-[1px] bg-card px-1.5 py-[0.3rem] text-[0.7rem] leading-[1.3] whitespace-nowrap text-ink shadow-[0_1px_2px_rgb(28_26_24/0.18)] sm:px-2 sm:text-[0.75rem]">
+                              Va con tu paleta
+                            </span>
+                          )}
+                          {on && (
+                            <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-[1px] bg-wine p-[0.3rem] text-[0.75rem] leading-[1.3] text-on-wine sm:px-2">
+                              <Check aria-hidden size={13} />
+                              <span className="hidden sm:inline">Puesta</span>
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      <Image
+                        src={l.thumb}
+                        alt=""
+                        width={300}
+                        height={375}
+                        unoptimized={l.thumb.startsWith("data:")}
+                        className="h-full w-full object-contain p-4 pt-8 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] sm:p-5 sm:pt-9"
+                      />
+                    </span>
+                    <span className="mt-2.5 text-[0.95rem] leading-snug font-medium">{l.name}</span>
+                    {l.detail && (
+                      <span className="mt-1 flex items-center gap-1.5 text-sm text-mute">
+                        {l.swatch && (
+                          <span
+                            aria-hidden
+                            className="weave size-3.5 shrink-0 rounded-[2px] border border-black/15"
+                            style={{ backgroundColor: l.swatch }}
+                          />
                         )}
-                        {on && (
-                          <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-[1px] bg-wine px-1.5 py-0.5 text-[0.7rem] leading-tight text-on-wine">
-                            <Check aria-hidden size={12} /> Puesta
-                          </span>
-                        )}
+                        {l.detail}
                       </span>
                     )}
-                    <Image
-                      src={l.thumb}
-                      alt=""
-                      width={160}
-                      height={160}
-                      unoptimized={l.thumb.startsWith("data:")}
-                      className="mt-5 h-32 w-full object-contain"
-                    />
-                    <span className="mt-2 text-[0.88rem] leading-snug">{l.label}</span>
-                    {l.garments.length > 1 && <span className="text-[0.75rem] text-mute">Saco y pantalón</span>}
                   </button>
                 </li>
               );
