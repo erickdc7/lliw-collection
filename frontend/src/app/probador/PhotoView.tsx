@@ -320,6 +320,15 @@ export function PhotoView({
   return (
     <div>
       <div className={frame}>
+        {/* Fondo: la misma foto ampliada y muy desenfocada, algo más oscura y con menos color, para que los
+            costados no queden vacíos (la foto va entera, sin recortar) y la persona siga siendo lo que se ve. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={photoUrl!}
+          alt=""
+          aria-hidden
+          className="pointer-events-none absolute inset-0 h-full w-full scale-[1.25] object-cover [filter:blur(28px)_brightness(0.8)_saturate(0.7)]"
+        />
         {result ? (
           // Antes y después: se arrastra la línea para comparar (la cortina la estrena al llegar).
           <CompareSlider before={photoUrl!} after={result} mode={reveal} />
