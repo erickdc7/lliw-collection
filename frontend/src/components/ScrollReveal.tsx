@@ -64,7 +64,16 @@ export function ScrollReveal() {
           .sort((a, b) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
         hits.forEach((el, i) => {
           io.unobserve(el);
-          gsap.to(el, { ...END[variantOf(el)], delay: Math.min(i, 6) * STAGGER, onComplete: () => settle(el) });
+          const v = variantOf(el);
+          // Un panel más alto que media pantalla se desenrolla rápido: a 1,1 s, al bajar rápido se llegaba a
+          // su parte de abajo mientras seguía oculta y se veía un hueco vacío.
+          const tall = v === "unroll" && el.offsetHeight > window.innerHeight * 0.5;
+          gsap.to(el, {
+            ...END[v],
+            ...(tall && { duration: 0.45, ease: "power2.out" }),
+            delay: Math.min(i, 6) * STAGGER,
+            onComplete: () => settle(el),
+          });
         });
       },
       { rootMargin: "0px 0px -8% 0px" },

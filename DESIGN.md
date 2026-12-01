@@ -1,26 +1,26 @@
 # Design
 
-Lliw Collection: el muestrario de telas del taller. Cada página es una hoja del muestrario: cartulina gris como fondo, telas reales con borde de tijera picadora, etiquetas blancas impresas y el vino de la marca como sello de la acción. El pie es la tapa del muestrario (carbón).
+Lliw Collection: el muestrario de telas del taller. Cada página es una hoja del muestrario: papel marfil como fondo, telas reales con borde de tijera picadora, etiquetas blancas impresas y el vino de la marca como sello de la acción. El pie es la tapa del muestrario (carbón).
 
 Fuente de verdad de los tokens: `frontend/src/app/globals.css` (`:root` y `@theme inline`).
 
 ## Color
 
-Estrategia: neutros de cartulina más un acento (vino) y campos de tela que cargan secciones enteras.
+Estrategia: neutros de papel marfil más un acento (vino) y campos de tela que cargan secciones enteras.
 
 | Token | Valor | Uso |
 |---|---|---|
-| `--paper` | `#dedcd7` | Cartulina: fondo de todas las páginas |
-| `--paper-deep` | `#d2d0ca` | Fondo de las fichas de prenda |
-| `--card` | `#f7f7f5` | Etiqueta blanca: paneles, campos, avisos |
-| `--blush` | `#e9e7e2` | Hover y estados seleccionados suaves |
-| `--line` / `--line-strong` | `#c3c0b9` / `#7d786f` | Filetes; bordes de campos y costuras punteadas |
+| `--paper` | `#f3efe7` | Papel marfil: fondo de todas las páginas (antes una cartulina gris que se veía opaca) |
+| `--paper-deep` | `#e4ddd0` | Fondo de estudio de las fotos de prenda |
+| `--card` | `#fffdf8` | Etiqueta blanca: paneles, campos, avisos |
+| `--blush` | `#ede7dd` | Hover y estados seleccionados suaves |
+| `--line` / `--line-strong` | `#d9d1c4` / `#7d786f` | Filetes; bordes de campos y costuras punteadas |
 | `--ink` / `--mute` | `#1c1a18` / `#55504a` | Texto principal y secundario |
 | `--wine` / `--wine-deep` | `#7a0e25` / `#57091a` | Sello: acción principal, enlaces, estado activo |
 | `--cover` | `#23211f` | Tapa: pie y menú del celular |
 | `--fab-*` | azul `#1e2a4a`, plomo `#6d7076`, perla `#e6e1d8`, camel `#b48a5a`, negro `#16130f` | Telas del catálogo como campos |
 
-Las telas de las paletas y del catálogo usan su color real (dato, no token). Contraste medido: texto principal 12,7:1, secundario 5,8:1, vino 8:1, blanco sobre vino 10,2:1; todo cumple AA.
+Las telas de las paletas y del catálogo usan su color real (dato, no token). Contraste medido sobre el marfil: texto principal 15,1:1, secundario 7:1, vino 9,6:1, blanco sobre vino 10,2:1; todo cumple AA.
 
 ## Tipografía
 

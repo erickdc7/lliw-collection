@@ -1,6 +1,8 @@
 import { MessageCircle } from "lucide-react";
 import { InkStatement } from "@/components/InkStatement";
+import { AmigasLliw } from "@/components/home/AmigasLliw";
 import { CatalogStrip } from "@/components/home/CatalogStrip";
+import { ColorCampaign } from "@/components/home/ColorCampaign";
 import { Hero } from "@/components/home/Hero";
 import { Journey } from "@/components/home/Journey";
 import { btn } from "@/components/ui";
@@ -17,6 +19,8 @@ export default function Home() {
   return (
     <>
       <Hero />
+      {/* Campaña de lanzamiento: el test gratis como puerta de entrada, con el descuento de bienvenida. */}
+      <ColorCampaign />
       <Journey />
 
       {/* El momento de la portada: la frase se enfoca palabra por palabra con el scroll y, antes de cada clave,
@@ -30,6 +34,9 @@ export default function Home() {
       </section>
 
       <CatalogStrip />
+
+      {/* Programa de referidos: banda de color de lado a lado. */}
+      <AmigasLliw />
 
       {/* El taller: la tela azul presidencial lleva la cita; al lado, cómo sigue el pedido. */}
       <section aria-labelledby="taller-visita" className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-32">

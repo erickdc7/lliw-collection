@@ -238,8 +238,9 @@ export function PhotoView({
           elijas.
         </p>
         {/* Guía de la foto: la pose de ejemplo es el maniquí de su silueta, de frente y con los brazos separados.
-            En el celular la figura es más chica para que la lista no quede de dos palabras por línea. */}
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-[4px] bg-paper-deep p-3 sm:gap-5 sm:p-4">
+            En el celular la figura es más chica para que la lista no quede de dos palabras por línea. El recuadro
+            va en el marfil del fondo, un paso bajo la hoja: con el beige de las fotos de prendas pesaba demasiado. */}
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-[4px] bg-paper p-3 sm:gap-5 sm:p-4">
           <Image
             src={`/siluetas/${silhouette ?? "reloj"}.webp`}
             alt="Ejemplo de pose: de pie, de frente, con los brazos a los costados"

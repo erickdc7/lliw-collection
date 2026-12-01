@@ -1,18 +1,13 @@
 "use client";
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { printOn } from "@/lib/contrast";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
 type Swatch = { name: string; hex: string };
 
 /** Grados entre una tira y la siguiente. */
 const STEP = 15;
-
-/** Telas claras llevan el nombre en tinta; las oscuras, en blanco. */
-const isLight = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  return 0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255) > 150;
-};
 
 /**
  * La paleta como un muestrario de telas en abanico, sujeto por un remache del metal que le favorece.
@@ -23,10 +18,24 @@ const isLight = (hex: string) => {
  * Geometría en CSS: --len (largo de cada tira) y --bw (ancho) se adaptan al ancho de la pantalla; cada
  * tira gira alrededor del ojal de su base, que coincide con el remache.
  */
-export function PaletteFan({ colors, metal }: { colors: Swatch[]; metal: "oro" | "plata" }) {
+export function PaletteFan({
+  colors,
+  metal,
+  onSelect,
+}: {
+  colors: Swatch[];
+  metal: "oro" | "plata";
+  /** Avisa qué tira quedó levantada (p. ej. para teñir el fondo con ese color). */
+  onSelect?: (i: number) => void;
+}) {
   const root = useRef<HTMLDivElement>(null);
   const pivot = useRef<HTMLSpanElement>(null);
-  const [sel, setSel] = useState(0);
+  const [sel, setSelState] = useState(0);
+  const setSel = (i: number) => {
+    if (i === sel) return;
+    setSelState(i);
+    onSelect?.(i);
+  };
   const n = colors.length;
   const mid = (n - 1) / 2;
   const angle = (i: number) => (i - mid) * STEP;
@@ -131,8 +140,10 @@ export function PaletteFan({ colors, metal }: { colors: Swatch[]; metal: "oro" |
                 tabIndex={on ? 0 : -1}
                 onClick={() => setSel(i)}
                 onFocus={() => setSel(i)}
-                className={`swatch-top weave block h-full w-full rounded-b-[3px] transition-[translate,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-offset-4 ${
-                  on ? "-translate-y-3.5 shadow-[0_10px_18px_-6px_rgb(28_26_24/0.45)]" : "shadow-[0_1px_3px_rgb(28_26_24/0.22)]"
+                // Sombra con drop-shadow (sigue la forma, dientes incluidos). Con box-shadow, la sombra de la caja
+                // asomaba entre diente y diente y se veía como una raya en la punta.
+                className={`swatch-top weave block h-full w-full rounded-b-[3px] transition-[translate,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-offset-4 ${
+                  on ? "-translate-y-3.5 drop-shadow-[0_10px_9px_rgb(28_26_24/0.38)]" : "drop-shadow-[0_1px_1.5px_rgb(28_26_24/0.25)]"
                 }`}
                 style={{ "--c": c.hex } as CSSProperties}
               >
@@ -140,7 +151,7 @@ export function PaletteFan({ colors, metal }: { colors: Swatch[]; metal: "oro" |
                 <span
                   aria-hidden
                   className={`absolute left-1/2 origin-left -rotate-90 text-[0.62rem] leading-none whitespace-nowrap sm:text-[0.7rem] ${
-                    isLight(c.hex) ? "text-ink/75" : "text-on-wine/85"
+                    printOn(c.hex)
                   }`}
                   style={{ bottom: "calc(var(--bw) + 12px)", marginLeft: "0.3em" }}
                 >
@@ -170,7 +181,7 @@ export function PaletteFan({ colors, metal }: { colors: Swatch[]; metal: "oro" |
           {colors[sel].name}
         </p>
         <p className="tabular mt-0.5 text-sm text-mute">
-          Color {sel + 1} de {n}. Pasa el dedo por el abanico para ver cada uno.
+          Color {sel + 1} de {n}. Toca o pasa el mouse por el abanico para ver cada uno.
         </p>
       </div>
     </div>

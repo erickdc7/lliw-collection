@@ -44,8 +44,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // El color de la cartulina: la barra del navegador continúa el encabezado.
-  themeColor: "#dedcd7",
+  // El color del papel de fondo: la barra del navegador continúa el encabezado.
+  themeColor: "#f3efe7",
   viewportFit: "cover",
   colorScheme: "light",
 };

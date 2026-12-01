@@ -2,6 +2,7 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { ButtonLink } from "@/components/ui";
+import { printOn } from "@/lib/contrast";
 import { SEASONS, type SeasonName } from "@/lib/data";
 import { EASE_OUT, gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
@@ -12,13 +13,6 @@ const ROWS: { season: SeasonName; note: string }[] = [
   { season: "Otoño", note: "cálida y profunda" },
   { season: "Invierno", note: "fría e intensa" },
 ];
-
-/** Telas claras llevan la etiqueta en tinta; las oscuras, en blanco. */
-const isLight = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [n >> 16, (n >> 8) & 255, n & 255];
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 150;
-};
 
 /**
  * Portada: una hoja del muestrario de telas. El titular y la acción arriba; debajo, una hilera de telas
@@ -112,7 +106,7 @@ export function Hero() {
                             on
                               ? "translate-y-0 opacity-100 blur-none delay-[60ms] duration-[320ms]"
                               : "translate-y-[0.9em] opacity-0 blur-[2px] delay-0 duration-[140ms]"
-                          } ${isLight(c.hex) ? "text-ink" : "text-on-wine"}`}
+                          } ${printOn(c.hex)}`}
                         >
                           {c.name}
                         </span>
