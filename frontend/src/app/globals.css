@@ -218,6 +218,74 @@ p {
   box-shadow: 0 1px 2px rgb(28 26 24 / 0.25);
 }
 
+/*
+ * Frase de la portada (InkStatement): las palabras se enfocan con el scroll y antes de cada clave se abre una
+ * cápsula. Las claves quedan en vino; sin JavaScript o con «reducir movimiento», todo se ve quieto y abierto.
+ */
+.st-key {
+  color: var(--wine);
+}
+
+/* Palabras que se enfocan: en bloque en línea para poder subirlas. */
+.st-word {
+  display: inline-block;
+}
+
+/* Cápsulas antes de cada clave. Esquinas casi rectas, como la tela cortada del resto del sitio. */
+.st-chip {
+  position: relative;
+  display: inline-block;
+  width: 1.6em;
+  height: 0.72em;
+  margin-inline: 0.02em 0.04em;
+  vertical-align: -0.04em;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--paper-deep);
+}
+.st-chip-in {
+  position: absolute;
+  inset: 0;
+}
+/* Tres retazos de tela: camel, azul presidencial y vino, con su trama. */
+.st-chip-color .st-chip-in {
+  background-image:
+    repeating-linear-gradient(45deg, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(-45deg, rgb(0 0 0 / 0.07) 0 1px, transparent 1px 5px),
+    linear-gradient(
+      90deg,
+      var(--fab-camel) 0 32%,
+      var(--paper-deep) 32% 34%,
+      var(--fab-azul) 34% 66%,
+      var(--paper-deep) 66% 68%,
+      var(--wine) 68%
+    );
+}
+/* El maniquí de la silueta reloj de arena, del cuello a la cadera, sobre el vino de la marca (sobre la
+   cartulina, el maniquí gris claro casi no se veía). */
+.st-chip-silueta .st-chip-in {
+  background: var(--wine) url("/siluetas/reloj.webp") 50% 20% / auto 260% no-repeat;
+}
+/* Un tramo de cinta métrica con sus marcas y una raya vino al centro, como la de la página 404. */
+.st-chip-medidas .st-chip-in {
+  background-color: var(--tape);
+  background-image:
+    repeating-linear-gradient(to right, var(--tape-ink) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(to right, var(--tape-ink) 0 1px, transparent 1px 6px);
+  background-size:
+    100% 55%,
+    100% 30%;
+  background-repeat: repeat-x;
+}
+.st-chip-medidas::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: calc(50% - 1px);
+  width: 2px;
+  background: var(--wine);
+}
+
 /* Trama de sarga: la tela se ve tejida y no pintada. */
 .weave {
   background-image:

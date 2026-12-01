@@ -19,10 +19,12 @@ export default function Home() {
       <Hero />
       <Journey />
 
-      {/* El momento de la portada: la frase se tiñe mientras se lee. */}
+      {/* El momento de la portada: la frase se enfoca palabra por palabra con el scroll y, antes de cada clave,
+          se abre una cápsula con lo que nombra (las tres herramientas del sitio). */}
       <section aria-label="Cómo trabajamos" className="mx-auto max-w-7xl px-4 pt-24 sm:px-6 sm:pt-36">
         <InkStatement
           text="La tecnología propone y una experta valida cada detalle: tu color, tu silueta y tus medidas se confirman en el taller, con telas reales."
+          keys={["color", "silueta", "medidas"]}
           className="max-w-[24ch] font-display text-[clamp(2rem,5vw,4rem)] leading-[1.08]"
         />
       </section>

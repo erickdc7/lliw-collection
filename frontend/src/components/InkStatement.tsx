@@ -1,48 +1,112 @@
 "use client";
 
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
-/**
- * Una frase grande que se tiñe palabra por palabra mientras se lee al hacer scroll (como el hilo que
- * entra en la tela). Sin JavaScript o con «reducir movimiento», la frase se ve entera en tinta.
+/*
+ * La frase de la portada. Las palabras se enfocan una por una al hacer scroll (avanzan y retroceden con él)
+ * y antes de cada clave se abre una cápsula con lo que nombra: las telas de la marca antes de «color», la
+ * silueta del maniquí antes de «silueta» y la cinta métrica antes de «medidas». Las claves quedan en vino.
+ * Sin JavaScript o con «reducir movimiento», la frase se ve entera y quieta, con sus cápsulas abiertas.
  */
-export function InkStatement({ text, className = "" }: { text: string; className?: string }) {
-  const ref = useRef<HTMLParagraphElement>(null);
 
+type Props = { text: string; keys: string[]; className?: string };
+type Token = { word: string; rest: string; key: string | null };
+
+/** «tu color, tu…» → palabras, con las claves marcadas y el signo pegado aparte. */
+function tokens(text: string, keys: string[]): Token[] {
+  return text.split(" ").map((t) => {
+    const m = t.match(/^(\p{L}+)(.*)$/u);
+    const word = m ? m[1] : t;
+    const key = keys.includes(word.toLowerCase()) ? word.toLowerCase() : null;
+    return { word, rest: m ? m[2] : "", key };
+  });
+}
+
+const Word = ({ t }: { t: Token }) =>
+  t.key ? (
+    <>
+      <span className="st-key">{t.word}</span>
+      {t.rest}
+    </>
+  ) : (
+    <>{t.word + t.rest}</>
+  );
+
+/** Cada palabra empieza casi transparente, desenfocada y un poco abajo. */
+const FOCUS_FROM = { opacity: 0.1, filter: "blur(10px)", yPercent: 35 };
+const FOCUS_TO = { opacity: 1, filter: "blur(0px)", yPercent: 0, duration: 0.8, ease: "power1.out" };
+
+/** La cápsula que va antes de cada clave: telas, la silueta del maniquí o la cinta métrica. */
+function Chip({ kind }: { kind: string }) {
+  return (
+    <span aria-hidden className={`st-chip st-chip-${kind}`}>
+      <span className="st-chip-in" />
+    </span>
+  );
+}
+
+/**
+ * Las cápsulas se abren desde el centro como un telón, con la imagen acercándose; la cinta sigue corriendo
+ * mientras se baja. El espacio de cada cápsula está reservado desde el principio para que las palabras no
+ * salten de línea mientras se abre.
+ */
+export function InkStatement({ text, keys, className = "" }: Props) {
+  const ref = useRef<HTMLParagraphElement>(null);
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const words = ref.current?.querySelectorAll("[data-w]");
-        if (!words?.length) return;
-        // GSAP no mezcla colores escritos como var(--…): pasaba por tonos casi blancos. Se leen los valores
-        // reales; el gris de partida mantiene 3,2:1 sobre la cartulina, así ninguna palabra se pierde.
-        const css = getComputedStyle(document.documentElement);
-        const from = css.getPropertyValue("--line-strong").trim() || "#7d786f";
-        const to = css.getPropertyValue("--ink").trim() || "#1c1a18";
-        gsap.fromTo(
-          words,
-          { color: from },
-          {
-            color: to,
-            ease: "none",
-            stagger: 0.12,
-            scrollTrigger: { trigger: ref.current, start: "top 85%", end: "bottom 40%", scrub: 0.4 },
-          },
+        const p = ref.current;
+        if (!p) return;
+        const tl = gsap.timeline({
+          scrollTrigger: { trigger: p, start: "top 88%", end: "bottom 45%", scrub: 1 },
+        });
+        let at = 0;
+        p.querySelectorAll<HTMLElement>(".st-word, .st-chip").forEach((el) => {
+          if (el.classList.contains("st-chip")) {
+            tl.fromTo(
+              el,
+              { clipPath: "inset(0% 50% 0% 50% round 3px)" },
+              { clipPath: "inset(0% 0% 0% 0% round 3px)", duration: 1, ease: "power3.out" },
+              at,
+            ).fromTo(el.firstElementChild, { scale: 1.45 }, { scale: 1, duration: 1.3, ease: "power2.out" }, at);
+            at += 0.2;
+          } else {
+            tl.fromTo(el, FOCUS_FROM, FOCUS_TO, at);
+            at += 0.1;
+          }
+        });
+        // La cinta de «medidas» sigue corriendo bajo su marca mientras se baja.
+        tl.fromTo(
+          p.querySelector(".st-chip-medidas .st-chip-in"),
+          { backgroundPosition: "0px 0%, 0px 100%" },
+          { backgroundPosition: "-90px 0%, -90px 100%", duration: tl.duration(), ease: "none" },
+          0,
         );
       });
       return () => mm.revert();
     },
     { scope: ref },
   );
-
   return (
     <p ref={ref} className={className}>
-      {text.split(" ").map((w, i) => (
-        <span key={i} data-w>
-          {w}{" "}
-        </span>
+      {tokens(text, keys).map((t, i) => (
+        <Fragment key={i}>
+          {t.key ? (
+            // La cápsula y su palabra no se separan de línea (en el celular la cápsula quedaba sola al final).
+            <span className="whitespace-nowrap">
+              <Chip kind={t.key} />{" "}
+              <span className="st-word">
+                <Word t={t} />
+              </span>
+            </span>
+          ) : (
+            <span className="st-word">
+              <Word t={t} />
+            </span>
+          )}{" "}
+        </Fragment>
       ))}
     </p>
   );
