@@ -45,13 +45,12 @@ function seamPath(w: number, h: number, inset = 14, r = 20) {
  * pespunte avanza igual (es el progreso), pero sin la aguja.
  */
 export function SewingOverlay({
-  step,
   total,
   done,
   onFinished,
   onCancel,
 }: {
-  step: number;
+  /** Cuántas prendas van en la prueba (todas en una sola llamada a la IA). */
   total: number;
   done: boolean;
   onFinished: () => void;
@@ -157,9 +156,9 @@ export function SewingOverlay({
       )}
       <div className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5 bg-gradient-to-t from-wine-deep/85 via-wine-deep/30 to-transparent px-6 pt-16 pb-6 text-center text-on-wine">
         <p className="font-medium">
-          {total > 1 ? `Cosiendo la prenda ${step + 1} de ${total}…` : "Cosiendo tu prenda…"}
+          {total > 1 ? `Cosiendo tus ${total} prendas…` : "Cosiendo tu prenda…"}
         </p>
-        <p className="text-sm text-on-wine-mute">Cerca de un minuto por prenda.</p>
+        <p className="text-sm text-on-wine-mute">Puede tardar uno o dos minutos.</p>
         {!done && (
           <button
             type="button"

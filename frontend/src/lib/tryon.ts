@@ -1,9 +1,9 @@
 /**
- * Prueba sobre foto: llama al backend (FastAPI → Hugging Face) y guarda la foto
+ * Prueba sobre foto: llama al backend (FastAPI → OpenAI, o Hugging Face de respaldo) y guarda la foto
  * de la clienta y los resultados en IndexedDB para no repetir generaciones.
  */
 import { del, get, keys, set } from "idb-keyval";
-import type { CatalogItem, Slot } from "./data";
+import type { CatalogItem } from "./data";
 import { personArea, type Box, type Oval } from "./vision";
 
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
@@ -12,10 +12,6 @@ const PHOTO_KEY = "lliw-photo";
 const RESULT_PREFIX = "lliw-tryon:";
 
 export type StoredPhoto = { id: string; blob: Blob };
-export type Category = "upper" | "lower" | "overall";
-
-export const categoryOf = (type: Slot): Category =>
-  type === "bt" ? "lower" : type === "dr" ? "overall" : "upper";
 
 /** Ley N.° 29733: la foto y sus pruebas se borran solas a los 30 días (o antes, si la clienta las borra). */
 export const PHOTO_MAX_DAYS = 30;
@@ -79,13 +75,44 @@ export async function shrinkPhoto(file: File): Promise<Blob> {
   return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("toBlob"))), "image/jpeg", 0.9));
 }
 
-async function callApi(person: Blob, garment: CatalogItem, signal?: AbortSignal): Promise<Blob> {
-  // La versión preparada para la IA (3:4 sobre blanco); las prendas cargadas por el taller usan su foto.
-  const garmentBlob = await (await fetch(garment.tryon ?? garment.image)).blob();
+/** Lo que la web sabe de la foto y del intento, para que el backend arme las instrucciones de la IA. */
+export type TryOnHints = {
+  /** La revisión de la foto vio la ropa de arriba y de abajo casi del mismo color. */
+  sameColor?: boolean;
+  /** 0 la primera vez; sube con cada «Otra versión» (el backend cambia el énfasis de las instrucciones). */
+  attempt?: number;
+};
+
+/**
+ * Todo el look en una sola petición: la foto, una foto por prenda y sus datos de catálogo en formato fijo
+ * (tipo, nombre, color y largo). El backend arma con eso las instrucciones para la IA; nunca recibe texto
+ * libre de la web.
+ */
+/** Orden en que se le presentan las prendas a la IA: de adentro hacia afuera y de arriba hacia abajo. */
+const LAYER = { tp: 0, bz: 1, dr: 2, bt: 3 } as const;
+
+async function callApi(person: Blob, look: CatalogItem[], hints: TryOnHints, signal?: AbortSignal): Promise<Blob> {
+  const garments = [...look].sort((a, b) => LAYER[a.type] - LAYER[b.type]);
   const form = new FormData();
   form.append("person", person, "person.jpg");
-  form.append("garment", garmentBlob, "garment.png");
-  form.append("category", categoryOf(garment.type));
+  for (const g of garments) {
+    // La versión preparada para la IA (3:4 sobre blanco); las prendas cargadas por el taller usan su foto.
+    const blob = await (await fetch(g.tryon ?? g.image)).blob();
+    form.append("garment", blob, "garment.png");
+  }
+  form.append(
+    "spec",
+    JSON.stringify({
+      garments: garments.map((g) => ({
+        type: g.type,
+        name: g.name.slice(0, 80),
+        color: /^#[0-9a-f]{6}$/i.test(g.color ?? "") ? g.color : null,
+        hem: g.hem ?? null,
+      })),
+      same_color: !!hints.sameColor,
+      attempt: hints.attempt ?? 0,
+    }),
+  );
   let res: Response;
   try {
     res = await fetch(`${API_URL}/api/tryon`, { method: "POST", body: form, signal });
@@ -378,31 +405,29 @@ async function paste(photo: ImageBitmap, part: Blob, b: Box, face: Oval | null, 
 }
 
 /**
- * Viste la foto con una o varias prendas, en orden (p. ej. saco y luego pantalón de un conjunto).
+ * Viste la foto con una o varias prendas a la vez (p. ej. el saco y el pantalón de un conjunto).
  * A la IA va solo el recuadro de la persona (más detalle, sin el fondo ni otras personas que la
  * confundan) y al final se pega de vuelta en la foto completa: la clienta ve su foto entera.
- * Usa la caché si ya se generó antes.
+ * Usa la caché si ya se generó antes, salvo que se pida otra versión (`attempt` mayor que 0).
  */
 export async function tryOn(
   photo: StoredPhoto,
   lookId: string,
   garments: CatalogItem[],
-  onStep?: (i: number) => void,
+  hints: TryOnHints = {},
   signal?: AbortSignal,
 ): Promise<Blob> {
   const key = resultKey(photo.id, lookId);
-  const cached = await get<Blob>(key);
-  if (cached) return cached;
+  if (!hints.attempt) {
+    const cached = await get<Blob>(key);
+    if (cached) return cached;
+  }
   const bmp = await createImageBitmap(photo.blob);
   try {
     // Sin MediaPipe (o si la persona ya llena la foto) va la foto entera, igual reducida.
     const area = await personArea(bmp).catch(() => ({ box: null, face: null, legs: null }));
     const box = area.box ?? { x: 0, y: 0, w: bmp.width, h: bmp.height };
-    let current = await cut(bmp, box);
-    for (let i = 0; i < garments.length; i++) {
-      onStep?.(i);
-      current = await callApi(current, garments[i], signal);
-    }
+    const current = await callApi(await cut(bmp, box), garments, hints, signal);
     // Solo con prendas de arriba: más abajo de su largo (CatalogItem.hem) queda la foto original. Con ropa
     // del mismo color arriba y abajo, la IA alargaba un chaleco hasta las rodillas y llenaba las piernas
     // de una textura inventada. Si el look lleva pantalón, no se limita.

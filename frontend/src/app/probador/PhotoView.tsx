@@ -99,7 +99,9 @@ export function PhotoView({
   const [consent, setConsent] = useState(false);
   // Resultado y error van con la clave del look: al cambiar de prendas dejan de mostrarse solos.
   const [res, setRes] = useState<{ key: string; url: string } | null>(null);
-  const [pending, setPending] = useState<{ step: number; total: number } | null>(null);
+  const [pending, setPending] = useState<{ total: number } | null>(null);
+  /** Cuántas veces se pidió «Otra versión» de cada look: el backend varía las instrucciones con ese número. */
+  const attempts = useRef<Record<string, number>>({});
   const [err, setErr] = useState<{ key: string; msg: string } | null>(null);
   /** Archivo que no se pudo usar (un PDF, una foto ilegible). Aparte del error de la IA, que va con el look. */
   const [fileErr, setFileErr] = useState("");
@@ -183,15 +185,24 @@ export function PhotoView({
     setBody(null);
   };
 
-  const generate = async () => {
+  /** `again`: otra versión del look ya probado (gasta otro intento y no usa la guardada). */
+  const generate = async (again = false) => {
     if (!photo || !shop.length || pending) return;
     setErr(null);
     const ctrl = new AbortController();
     abort.current = ctrl;
     setSewn(false);
-    setPending({ step: 0, total: shop.length });
+    setPending({ total: shop.length });
+    const attempt = again ? (attempts.current[key] ?? 0) + 1 : 0;
     try {
-      const blob = await tryOn(photo, lookId, shop, (step) => setPending({ step, total: shop.length }), ctrl.signal);
+      const blob = await tryOn(
+        photo,
+        lookId,
+        shop,
+        { sameColor: !!(body && body !== "checking" && body.sameColor), attempt },
+        ctrl.signal,
+      );
+      if (again) attempts.current[key] = attempt;
       const url = URL.createObjectURL(blob);
       // La imagen lista antes de mostrarla: la cortina no debe descubrir un cuadro vacío.
       const im = new window.Image();
@@ -322,7 +333,6 @@ export function PhotoView({
 
         {pending && (
           <SewingOverlay
-            step={pending.step}
             total={pending.total}
             done={sewn}
             onFinished={sewingDone}
@@ -384,7 +394,7 @@ export function PhotoView({
             )}
             {shop.length > 0 && !result && (
               // Mientras se revisa la foto (un instante) no se puede gastar un intento.
-              <Button onClick={generate} disabled={checking}>
+              <Button onClick={() => void generate()} disabled={checking}>
                 {checking ? (
                   <>
                     <Loader2 aria-hidden size={17} className="animate-spin" /> Revisando tu foto…
@@ -405,6 +415,10 @@ export function PhotoView({
                 <a className={btn("light")} href={result} download="lliw-look.jpg">
                   <Download aria-hidden size={16} /> Descargar
                 </a>
+                {/* Otra versión del mismo look: la IA recibe instrucciones con otro énfasis (largo, calce). */}
+                <Button variant="light" onClick={() => void generate(true)}>
+                  <RefreshCw aria-hidden size={16} /> Otra versión
+                </Button>
               </div>
             )}
           </div>

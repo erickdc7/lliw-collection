@@ -78,7 +78,8 @@ export function poseLandmarker(): Promise<PoseLandmarker> {
 
 /* ---------- Revisión de foto de cuerpo entero ---------- */
 
-export type BodyCheck = { ok: boolean; message: string };
+/** `sameColor`: ropa de arriba y de abajo casi del mismo color (se avisa y se le dice a la IA). */
+export type BodyCheck = { ok: boolean; message: string; sameColor?: boolean };
 type Img = ImageBitmap | HTMLImageElement | HTMLCanvasElement;
 type Pt = { x: number; y: number; visibility?: number };
 
@@ -259,6 +260,7 @@ export async function checkFullBody(image: Img): Promise<BodyCheck> {
   if (tone !== null && tone < 7)
     return {
       ok: false,
+      sameColor: true,
       message:
         "Tu ropa de arriba y de abajo es casi del mismo color: la IA puede no saber dónde termina la prenda y alargarla. Mejor una foto con colores distintos arriba y abajo.",
     };

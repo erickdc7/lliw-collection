@@ -47,10 +47,12 @@ uv pip install --python .venv -r requirements.txt
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
 
-- `GET /api/health`
-- `POST /api/tryon` (multipart: `person`, `garment`, `category` = `upper` | `lower` | `overall`)
+- `GET /api/health` (incluye si OpenAI está activo y cuántas pruebas de pago se usaron hoy)
+- `POST /api/tryon` (multipart: `person`, una o varias `garment` y `spec`, un JSON con el tipo, nombre, color y largo de cada prenda; el formato anterior con `category` sigue funcionando)
 
-Usa Spaces gratuitos de Hugging Face (Leffa y, de respaldo, IDM-VTON). Cada prenda tarda unos 25–60 s. Con un `HF_TOKEN` gratuito en `backend/.env` hay más cuota de GPU.
+Primero intenta con la **API de imágenes de OpenAI** (`gpt-image-2.6-sunburst`, de pago con saldo prepagado): todo el look en una sola llamada, con instrucciones que el backend arma desde el catálogo (nunca texto libre del navegador). Tiene un tope diario en total (`OPENAI_DAILY_LIMIT`, 20 por defecto) y por visitante (`OPENAI_PER_IP_LIMIT`, 6); pasado el tope, sin saldo o si OpenAI falla, usa los Spaces gratuitos de Hugging Face (Leffa y, de respaldo, IDM-VTON). Con `TRYON_ENGINE=leffa` se apaga OpenAI sin borrar la clave. Todas las variables están en `backend/.env.example`.
+
+Con Hugging Face cada prenda tarda unos 25–60 s, y con un `HF_TOKEN` gratuito hay más cuota de GPU.
 
 La pestaña **Probador virtual → En tu foto** del frontend llama a este backend (`NEXT_PUBLIC_API_URL`). La foto y los looks generados se guardan solo en el navegador de la clienta (IndexedDB), así que repetir una prenda no gasta cuota.
 
@@ -61,4 +63,4 @@ Antes de una demo: probar una generación el mismo día (los Spaces gratuitos pu
 Dos proyectos en Vercel desde el mismo repositorio:
 
 1. **Frontend**: Root Directory `frontend`.
-2. **Backend**: Root Directory `backend` (runtime de Python, entrada `index.py`). Variables: `HF_TOKEN`, `ALLOWED_ORIGINS` con la URL del frontend.
+2. **Backend**: Root Directory `backend` (runtime de Python, entrada `index.py`). Variables: `OPENAI_API_KEY` (opcional), `HF_TOKEN`, `ALLOWED_ORIGINS` con la URL del frontend.

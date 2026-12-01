@@ -20,7 +20,8 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "Tu foto en el probador virtual",
     body: [
-      "Para ponerte una prenda en tu foto, la foto se envía a un servicio de inteligencia artificial (Hugging Face) que genera la imagen. Nuestro servidor la borra apenas recibe el resultado.",
+      "Para ponerte una prenda en tu foto, la foto se envía a un servicio de inteligencia artificial que genera la imagen: OpenAI (Estados Unidos) o, si no está disponible, Hugging Face. Nuestro servidor la borra apenas recibe el resultado.",
+      "OpenAI no usa tu foto para entrenar sus modelos. La guarda hasta 30 días solo para revisar usos indebidos y después la borra.",
       "En tu celular, la foto y las pruebas quedan guardadas solo en tu navegador y se borran solas a los 30 días. Puedes borrarlas antes con «Borrar mi foto».",
     ],
   },
