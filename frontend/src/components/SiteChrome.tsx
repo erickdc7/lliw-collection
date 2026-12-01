@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { MessageCircle, Ticket, X } from "lucide-react";
+import { Heart, MessageCircle, Ticket, X } from "lucide-react";
 import { useLliw } from "@/lib/store";
 import { STORE } from "@/lib/data";
 import { whatsappLink } from "@/lib/look";
@@ -205,9 +205,16 @@ export function SiteFooter() {
           Lliw Collection
         </p>
         <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-on-cover/15 py-5 text-xs text-on-cover-mute">
-          <p>© Lliw Collection</p>
+          {/* El año se fija al publicar (next.config.ts): cambia solo con cada publicación. */}
+          <p>© {process.env.NEXT_PUBLIC_BUILD_YEAR} Lliw Collection</p>
           <p>Tus datos están protegidos por la Ley N.&#8288;°&nbsp;29733.</p>
         </div>
+        {/* Firma del autor: chica y en el tono apagado del pie, para que no compita con nada. */}
+        <p lang="en" className="pb-5 text-center text-[0.7rem] text-on-cover-mute">
+          Made with{" "}
+          <Heart aria-hidden size={10} className="inline-block -translate-y-px fill-current text-on-wine-mute" />
+          <span className="sr-only">love</span> by Erick
+        </p>
       </div>
     </footer>
   );
