@@ -41,9 +41,12 @@ Las telas de las paletas y del catálogo usan su color real (dato, no token). Co
 
 ## Movimiento
 
-- GSAP (`lib/motion.ts`) solo para tres momentos:
-  - la entrada de la portada, una vez al cargar;
-  - la frase que se tiñe con el scroll (`InkStatement`);
-  - la paleta del resultado, que se despliega tela por tela.
-- Todo lo demás es CSS: hover de 150 a 200 ms con `cubic-bezier(0.23, 1, 0.32, 1)`, la tela que se levanta 2 a 6 px y la foto que crece 1,03.
+- GSAP (`lib/motion.ts`) para los momentos que se cuentan con el scroll o una sola vez:
+  - la animación del logo, solo la primera vez que se abre la portada en la visita;
+  - la entrada de la portada y la aparición de cada sección al llegar (`ScrollReveal`);
+  - la aguja que cose los pasos de la Asesoría (`Stitched`);
+  - la frase que se enfoca con el scroll (`InkStatement`);
+  - el abanico de la paleta, que se abre al aparecer;
+  - en «Amigas Lliw», las fotos a distinto ritmo y el sello que gira (más rápido mientras se hace scroll).
+- Todo lo demás es CSS: hover de 150 a 200 ms con `cubic-bezier(0.23, 1, 0.32, 1)`, la tela que se levanta 2 a 6 px, la foto que crece 1,03, el boleto de Amigas que se parte en dos y el aviso del 10 % que entra y sale.
 - Con «reducir movimiento» nada se desplaza y todo queda visible; sin JavaScript, la portada se ve completa.

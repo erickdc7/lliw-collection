@@ -47,8 +47,10 @@ uv pip install --python .venv -r requirements.txt
 .venv\Scripts\uvicorn app.main:app --reload --port 8000
 ```
 
+Pruebas (sin llamar a ninguna IA): `.venv\Scripts\python -m unittest discover -s tests` desde `backend/`, y `pnpm test` desde `frontend/` (con el ejecutor de pruebas de Node, sin instalar nada más).
+
 - `GET /api/health` (incluye si OpenAI está activo y cuántas pruebas de pago se usaron hoy)
-- `POST /api/tryon` (multipart: `person`, una o varias `garment` y `spec`, un JSON con el tipo, nombre, color y largo de cada prenda; el formato anterior con `category` sigue funcionando)
+- `POST /api/tryon` (multipart: `person`, una o varias `garment` y `spec`, un JSON con el tipo, nombre, color y largo de cada prenda, en el orden de las fotos)
 
 Primero intenta con la **API de imágenes de OpenAI** (`gpt-image-2.6-sunburst`, de pago con saldo prepagado): todo el look en una sola llamada, con instrucciones que el backend arma desde el catálogo (nunca texto libre del navegador). Tiene un tope diario en total (`OPENAI_DAILY_LIMIT`, 20 por defecto) y por visitante (`OPENAI_PER_IP_LIMIT`, 6); pasado el tope, sin saldo o si OpenAI falla, usa los Spaces gratuitos de Hugging Face (Leffa y, de respaldo, IDM-VTON). Con `TRYON_ENGINE=leffa` se apaga OpenAI sin borrar la clave. Todas las variables están en `backend/.env.example`.
 
@@ -58,9 +60,9 @@ La pestaña **Probador virtual → En tu foto** del frontend llama a este backen
 
 Antes de una demo: probar una generación el mismo día (los Spaces gratuitos pueden estar ocupados o caídos) y llevar un par de resultados descargados de respaldo.
 
-## Despliegue en Vercel (gratis)
+## Despliegue (gratis)
 
-Dos proyectos en Vercel desde el mismo repositorio:
+1. **Frontend en Vercel**: Root Directory `frontend`. Variable `NEXT_PUBLIC_API_URL` con la URL del backend.
+2. **Backend en Render**: servicio web de Python con la carpeta `backend` (Python 3.12). Instala `requirements.txt` y el comando de inicio levanta `app.main:app` con uvicorn en el puerto que da Render (`$PORT`). Variables: `OPENAI_API_KEY` (opcional), `OPENAI_DAILY_LIMIT`, `OPENAI_PER_IP_LIMIT`, `HF_TOKEN` y `ALLOWED_ORIGINS` con la URL del frontend. En el plan gratuito el servicio se duerme tras 15 minutos sin uso y la primera prueba después tarda alrededor de un minuto más.
 
-1. **Frontend**: Root Directory `frontend`.
-2. **Backend**: Root Directory `backend` (runtime de Python, entrada `index.py`). Variables: `OPENAI_API_KEY` (opcional), `HF_TOKEN`, `ALLOWED_ORIGINS` con la URL del frontend.
+`backend/vercel.json` e `index.py` permiten publicar el backend también en Vercel (runtime de Python), si algún día se cambia de Render.
