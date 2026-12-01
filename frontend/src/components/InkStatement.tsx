@@ -33,9 +33,12 @@ const Word = ({ t }: { t: Token }) =>
     <>{t.word + t.rest}</>
   );
 
-/** Cada palabra empieza casi transparente, desenfocada y un poco abajo. */
-const FOCUS_FROM = { opacity: 0.1, filter: "blur(10px)", yPercent: 35 };
-const FOCUS_TO = { opacity: 1, filter: "blur(0px)", yPercent: 0, duration: 0.8, ease: "power1.out" };
+/**
+ * Cada palabra empieza casi transparente, desenfocada y un poco abajo. El desenfoque va en `em`: sigue al
+ * tamaño de la letra (unos 10 px en computadora y 5 px en el celular, donde además pesa menos dibujarlo).
+ */
+const FOCUS_FROM = { opacity: 0.1, filter: "blur(0.16em)", yPercent: 35 };
+const FOCUS_TO = { opacity: 1, filter: "blur(0em)", yPercent: 0, duration: 0.8, ease: "power1.out" };
 
 /** La cápsula que va antes de cada clave: telas, la silueta del maniquí o la cinta métrica. */
 function Chip({ kind }: { kind: string }) {
@@ -60,7 +63,10 @@ export function InkStatement({ text, keys, className = "" }: Props) {
         const p = ref.current;
         if (!p) return;
         const tl = gsap.timeline({
-          scrollTrigger: { trigger: p, start: "top 88%", end: "bottom 45%", scrub: 1 },
+          // Termina cuando el final de la frase llega a los tres cuartos de la pantalla: se lee entera y
+          // nítida en el centro (con «bottom 45%», en el celular las últimas palabras seguían borrosas hasta
+          // que la frase ya estaba arriba, bajo el menú).
+          scrollTrigger: { trigger: p, start: "top 90%", end: "bottom 75%", scrub: 1 },
         });
         let at = 0;
         p.querySelectorAll<HTMLElement>(".st-word, .st-chip").forEach((el) => {
