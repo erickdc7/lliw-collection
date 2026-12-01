@@ -12,13 +12,8 @@ from __future__ import annotations
 import io
 import logging
 import os
-
-# Debe ir antes de cualquier conexión TLS: con SSLKEYLOGFILE definido, el
-# OpenSSL de Python en Windows se cae ("no OPENSSL_Applink").
-os.environ.pop("SSLKEYLOGFILE", None)
-
-import shutil  # noqa: E402
-import tempfile  # noqa: E402
+import shutil
+import tempfile
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -38,7 +33,6 @@ from .tryon import TryOnError, run_tryon
 load_dotenv()
 
 MAX_UPLOAD = 8 * 1024 * 1024  # 8 MB por imagen
-CATEGORIES = {"upper", "lower", "overall"}
 CATEGORY_OF = {"bz": "upper", "tp": "upper", "bt": "lower", "dr": "overall"}
 TARGET = (768, 1024)
 
@@ -112,28 +106,19 @@ async def tryon(
     request: Request,
     person: UploadFile = File(..., description="Foto de cuerpo entero de la clienta"),
     garment: list[UploadFile] = File(..., description="Foto de cada prenda, de frente y con fondo limpio"),
-    category: str = Form("upper"),
-    spec: str | None = Form(None, description="JSON con las prendas (LookSpec); sin él, una prenda y category"),
+    spec: str = Form(..., description="JSON con las prendas del look (LookSpec), en el orden de las fotos"),
 ) -> Response:
     """
-    Con `spec` (la web actual): todas las prendas del look en una sola prueba, con OpenAI si está activo y
-    queda tope hoy; si no, con Leffa, una prenda tras otra. Sin `spec` (formato anterior): una prenda, Leffa.
+    Todas las prendas del look en una sola prueba, con OpenAI si está activo y queda tope hoy; si no, con
+    Leffa, una prenda tras otra.
     """
-    look: LookSpec | None = None
-    if spec:
-        try:
-            look = LookSpec.model_validate_json(spec)
-        except ValidationError as e:
-            raise HTTPException(400, "Datos de las prendas no válidos.") from e
-        if len(look.garments) != len(garment):
-            raise HTTPException(400, "Falta la foto de alguna prenda.")
-        categories = [CATEGORY_OF[g.type] for g in look.garments]
-    else:
-        if category not in CATEGORIES:
-            raise HTTPException(400, "category debe ser upper, lower u overall.")
-        if len(garment) != 1:
-            raise HTTPException(400, "Sin spec se acepta una sola prenda.")
-        categories = [category]
+    try:
+        look = LookSpec.model_validate_json(spec)
+    except ValidationError as e:
+        raise HTTPException(400, "Datos de las prendas no válidos.") from e
+    if len(look.garments) != len(garment):
+        raise HTTPException(400, "Falta la foto de alguna prenda.")
+    categories = [CATEGORY_OF[g.type] for g in look.garments]
 
     # Privacidad (Ley N.° 29733): la foto de la clienta solo vive en esta carpeta temporal mientras se
     # genera la prueba, y la carpeta se borra apenas se envía la respuesta (o si algo falla).
@@ -145,7 +130,7 @@ async def tryon(
         engine = "leffa"
         result: Path | None = None
         ip = _client_ip(request)
-        if look and openai_enabled() and LIMITS.take(ip):
+        if openai_enabled() and LIMITS.take(ip):
             try:
                 result = await run_in_threadpool(run_openai, person_path, garment_paths, look, ip)
                 engine = "openai"

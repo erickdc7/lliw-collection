@@ -16,17 +16,11 @@ import base64
 import hashlib
 import os
 import re
+import threading
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
-
-try:  # Usa los certificados del sistema (antivirus o proxies con TLS propio).
-    import truststore
-
-    truststore.inject_into_ssl()
-except ImportError:  # pragma: no cover
-    pass
 
 import openai
 
@@ -177,10 +171,26 @@ def build_prompt(spec: LookSpec) -> str:
 
 # ---------- La llamada ----------
 
+# Un solo cliente para todas las pruebas: reutiliza la conexión con OpenAI (sin repetir el saludo TLS en cada
+# prueba). Si la clave cambia (otra variable de entorno), se crea uno nuevo.
+_client: openai.OpenAI | None = None
+_client_key: str | None = None
+_client_lock = threading.Lock()
+
+
+def _openai() -> openai.OpenAI:
+    global _client, _client_key
+    key = os.getenv("OPENAI_API_KEY")
+    with _client_lock:
+        if _client is None or key != _client_key:
+            _client = openai.OpenAI(api_key=key, timeout=180, max_retries=1)
+            _client_key = key
+        return _client
+
 
 def run_openai(person: Path, garments: list[Path], spec: LookSpec, client_id: str) -> Path:
     """Devuelve la ruta del resultado (JPEG de 768 × 1024), junto a la foto de la clienta."""
-    client = openai.OpenAI(api_key=os.getenv("OPENAI_API_KEY"), timeout=180, max_retries=1)
+    client = _openai()
     files = [person.open("rb"), *(g.open("rb") for g in garments)]
     try:
         r = client.images.edit(

@@ -15,19 +15,9 @@ from __future__ import annotations
 
 import os
 import shutil
+import threading
 from pathlib import Path
 from typing import Callable
-
-# Con SSLKEYLOGFILE definido, el OpenSSL de Python en Windows se cae
-# ("OPENSSL_Uplink ... no OPENSSL_Applink"). No lo necesitamos.
-os.environ.pop("SSLKEYLOGFILE", None)
-
-try:  # Usa los certificados del sistema (antivirus o proxies con TLS propio).
-    import truststore
-
-    truststore.inject_into_ssl()
-except ImportError:  # pragma: no cover
-    pass
 
 from gradio_client import Client, handle_file
 
@@ -40,6 +30,29 @@ class TryOnError(RuntimeError):
 
 def _token() -> str | None:
     return os.getenv("HF_TOKEN") or None
+
+
+# Al crearse, el cliente de un Space descarga su configuración (y a veces el Space tarda en contestar): se
+# crea una vez por Space y token y se reutiliza. Si una prueba con ese Space falla, se olvida y la siguiente
+# vez se crea de nuevo (el Space pudo reiniciarse o cambiar).
+_clients: dict[tuple[str, str | None], Client] = {}
+_clients_lock = threading.Lock()
+
+
+def _client(space: str) -> Client:
+    key = (space, _token())
+    with _clients_lock:
+        client = _clients.get(key)
+        if client is None:
+            client = Client(space, token=key[1], verbose=False)
+            _clients[key] = client
+        return client
+
+
+def _forget(space: str) -> None:
+    with _clients_lock:
+        for key in [k for k in _clients if k[0] == space]:
+            del _clients[key]
 
 
 def _path_of(out) -> str:
@@ -55,7 +68,7 @@ def _path_of(out) -> str:
 
 def _leffa(person: Path, garment: Path, category: str) -> str:
     kind = {"upper": "upper_body", "lower": "lower_body", "overall": "dresses"}[category]
-    client = Client("franciszzj/Leffa", token=_token(), verbose=False)
+    client = _client("franciszzj/Leffa")
     # El Space ha cambiado entre pedir "False" (texto) y False (booleano): se prueban ambos.
     last: Exception | None = None
     for no in (False, "False"):
@@ -83,7 +96,7 @@ def _leffa(person: Path, garment: Path, category: str) -> str:
 def _idm(person: Path, garment: Path, category: str) -> str:
     if category != "upper":
         raise TryOnError("IDM-VTON solo admite prendas de la parte superior.")
-    client = Client("yisol/IDM-VTON", token=_token(), verbose=False)
+    client = _client("yisol/IDM-VTON")
     out = client.predict(
         dict={"background": handle_file(str(person)), "layers": [], "composite": None},
         garm_img=handle_file(str(garment)),
@@ -119,6 +132,7 @@ def run_tryon(person: Path, garment: Path, category: str) -> Path:
             src.unlink(missing_ok=True)
             return dst
         except Exception as e:  # noqa: BLE001 - se informa y se prueba el siguiente
+            _forget(space)
             errors.append(f"{space}: {type(e).__name__}: {str(e)[:160]}")
     quota = any("quota" in e.lower() for e in errors)
     raise TryOnError("Ningún modelo respondió. " + " | ".join(errors), quota=quota)
