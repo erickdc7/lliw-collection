@@ -3,18 +3,43 @@
 import { useEffect, useRef, useState } from "react";
 import { gsap } from "@/lib/motion";
 
-/** Lo que tarda la IA, de media, por prenda (lo mismo que dice el texto: «cerca de un minuto»). */
-const SECONDS_PER_GARMENT = 60;
+/**
+ * Lo que tarda la prueba, en segundos: un minuto, y un poco más por cada prenda extra (con OpenAI todo el
+ * look va en una sola llamada; el texto dice «uno o dos minutos»).
+ */
+const expected = (total: number) => 60 + 15 * (total - 1);
+
+/** Hasta dónde corre la aguja rápido, dónde ya va a ritmo normal y dónde empieza a esperar al resultado. */
+const FAST_TO = 0.62;
+const NORMAL_FROM = 0.7;
+const NORMAL_TO = 0.93;
+const CAP = 0.97;
 
 /**
- * Avance estimado según el tiempo: parejo hasta el 85 % a los cuatro quintos del tiempo estimado y,
- * si la IA tarda más, cada vez más lento sin llegar al final. Nunca finge haber terminado: el último
- * tramo lo cose el resultado cuando llega.
+ * Avance estimado según el tiempo, en tres ritmos:
+ * - rápido hasta el 62 % (la sexta parte del tiempo estimado), para que se note que empezó a coser;
+ * - frena suave hasta el 70 %, donde queda a un ritmo normal y parejo, hasta el 93 % hacia el final del
+ *   tiempo estimado;
+ * - si la IA tarda más, sigue cada vez más despacio sin llegar al final.
+ * Nunca finge haber terminado: el último tramo lo cose el resultado cuando llega.
  */
-function estimate(elapsed: number, total: number) {
-  const E = SECONDS_PER_GARMENT * total;
-  if (elapsed < 0.8 * E) return (0.85 * elapsed) / (0.8 * E);
-  return 0.85 + 0.12 * (1 - Math.exp(-(elapsed - 0.8 * E) / (0.6 * E)));
+function estimate(t: number, total: number) {
+  const E = expected(total);
+  const fast = E / 6;
+  const v1 = FAST_TO / fast;
+  const normal = 0.75 * E;
+  const v2 = (NORMAL_TO - NORMAL_FROM) / normal;
+  // La frenada: la velocidad baja en línea recta de v1 a v2, justo lo necesario para llegar al 70 %.
+  const brake = (2 * (NORMAL_FROM - FAST_TO)) / (v1 + v2);
+  if (t < fast) return v1 * t;
+  if (t < fast + brake) {
+    const s = t - fast;
+    return FAST_TO + v1 * s + ((v2 - v1) * s * s) / (2 * brake);
+  }
+  if (t < fast + brake + normal) return NORMAL_FROM + v2 * (t - fast - brake);
+  // Empieza al mismo ritmo normal y se va frenando hacia el 97 %.
+  const tau = (CAP - NORMAL_TO) / v2;
+  return NORMAL_TO + (CAP - NORMAL_TO) * (1 - Math.exp(-(t - fast - brake - normal) / tau));
 }
 
 /** Rectángulo redondeado empezando arriba al centro, en sentido horario. */
