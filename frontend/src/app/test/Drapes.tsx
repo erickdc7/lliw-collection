@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui";
-import type { Face } from "@/lib/color";
+import type { Face } from "@/lib/color/analysis";
 import { DRAPES, type DrapeFill, type DrapeId } from "@/lib/data";
 
 const OUT_W = 300;

@@ -6,7 +6,7 @@ import { Check, Shuffle } from "lucide-react";
 import { Select } from "@/components/Select";
 import { Label, Panel } from "@/components/ui";
 import { DESIGNS, SLOT_LABEL, type CatalogItem, type Slot } from "@/lib/data";
-import { activeSlots, catalogKey, findItem, fullCatalog } from "@/lib/look";
+import { activeSlots, catalogKey, findItem, fullCatalog, nameParts } from "@/lib/look";
 import { rankCatalog } from "@/lib/recommend";
 import { useLliw, usePalette, type Outfit } from "@/lib/store";
 
@@ -49,7 +49,7 @@ function buildLooks(catalog: CatalogItem[], paletteIds: Set<string>): Look[] {
       const saco = parts[0];
       looks.push({
         id: `cj-${it.cj}`,
-        name: saco.name.split(" · ")[0],
+        name: nameParts(saco.name)[0],
         detail: "Saco y pantalón",
         swatch: saco.color,
         thumb: saco.image,
@@ -57,7 +57,7 @@ function buildLooks(catalog: CatalogItem[], paletteIds: Set<string>): Look[] {
         palette: paletteIds.has(saco.id),
       });
     } else {
-      const [name, color = ""] = it.name.split(" · ");
+      const [name, color] = nameParts(it.name);
       looks.push({
         id: it.id,
         name,
@@ -225,7 +225,7 @@ export function GarmentPicker({ onPicked, initialTab = "taller" }: { onPicked?: 
                         width={300}
                         height={375}
                         unoptimized={l.thumb.startsWith("data:")}
-                        className="h-full w-full object-contain p-4 pt-8 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] sm:p-5 sm:pt-9"
+                        className="h-full w-full object-contain p-4 pt-8 transition-transform duration-300 ease-out group-hover:scale-[1.03] sm:p-5 sm:pt-9"
                       />
                     </span>
                     <span className="mt-2.5 text-[0.95rem] leading-snug font-medium">{l.name}</span>

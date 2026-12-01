@@ -1,14 +1,10 @@
 /** Recomendaciones por reglas: silueta + paleta de color. */
-import { toLab } from "./color";
+import { hexToLab } from "./color/analysis";
 import { SEASONS, SILHOUETTES, type CatalogItem, type SeasonName, type SilhouetteKey } from "./data";
 
-const labOf = (hex: string) => {
-  const n = parseInt(hex.slice(1), 16);
-  return toLab(n >> 16, (n >> 8) & 255, n & 255);
-};
 const deltaE = (a: string, b: string) => {
-  const [l1, a1, b1] = labOf(a);
-  const [l2, a2, b2] = labOf(b);
+  const [l1, a1, b1] = hexToLab(a);
+  const [l2, a2, b2] = hexToLab(b);
   return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
 };
 

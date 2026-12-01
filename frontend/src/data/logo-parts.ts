@@ -1,4 +1,4 @@
-/* Generado desde public/brand/logo-hd.png: piezas del logo para la animación de carga. */
+/* Generado desde recursos/marca/logo-hd.png: piezas del logo para la animación de carga. */
 /* Coordenadas en píxeles del logo HD (viewBox de la animación). */
 export const LOGO_W = 2129;
 export const LOGO_H = 1749;

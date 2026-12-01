@@ -31,7 +31,7 @@ const isActive = (path: string, href: string) => path.startsWith(href);
 
 /** Enlace con subrayado que se dibuja al pasar el puntero; el de la página actual queda marcado. */
 const navLink = (on: boolean) =>
-  `relative py-2 text-[0.95rem] transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-1 after:h-px after:origin-left after:bg-current after:transition-transform after:duration-200 after:ease-[cubic-bezier(0.23,1,0.32,1)] ${
+  `relative py-2 text-[0.95rem] transition-colors duration-150 after:absolute after:inset-x-0 after:bottom-1 after:h-px after:origin-left after:bg-current after:transition-transform after:duration-200 after:ease-out ${
     on ? "text-wine after:scale-x-100" : "text-ink after:scale-x-0 hover:after:scale-x-100"
   }`;
 

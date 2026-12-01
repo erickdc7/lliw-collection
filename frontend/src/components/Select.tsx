@@ -145,7 +145,7 @@ export function Select({
         <ChevronDown
           aria-hidden
           size={18}
-          className={`shrink-0 text-wine transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${open ? "rotate-180" : ""}`}
+          className={`shrink-0 text-wine transition-transform duration-200 ease-out ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -158,7 +158,7 @@ export function Select({
           aria-labelledby={id}
           aria-activedescendant={`${listId}-${active}`}
           onKeyDown={onListKey}
-          className="absolute inset-x-0 top-[calc(100%+4px)] z-30 max-h-72 origin-top overflow-y-auto [scrollbar-width:thin] rounded-[3px] border border-line-strong bg-card py-1 shadow-[0_18px_40px_-18px_rgb(28_26_24/0.5)] transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] outline-none starting:-translate-y-1 starting:scale-y-[0.97] starting:opacity-0"
+          className="absolute inset-x-0 top-[calc(100%+4px)] z-30 max-h-72 origin-top overflow-y-auto [scrollbar-width:thin] rounded-[3px] border border-line-strong bg-card py-1 shadow-[0_18px_40px_-18px_rgb(28_26_24/0.5)] transition-[opacity,transform] duration-150 ease-out outline-none starting:-translate-y-1 starting:scale-y-[0.97] starting:opacity-0"
         >
           {options.map((o, i) => {
             const isSel = i === selected;

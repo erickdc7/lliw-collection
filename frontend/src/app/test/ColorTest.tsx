@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Camera, Check, CircleAlert, ImageUp, Loader2, RotateCcw, X } from "lucide-react";
-import { Select } from "@/components/Select";
-import { Button, ButtonLink, Label, Panel, btn } from "@/components/ui";
+import { Button, Panel, btn } from "@/components/ui";
 import {
   DRAPES,
   EYE_OPTIONS,
   HAIR_OPTIONS,
   METAL_OPTIONS,
-  SEASONS,
   SKIN_OPTIONS,
   SKIN_SWATCH,
   VEIN_OPTIONS,
@@ -22,15 +19,17 @@ import {
   type SkinId,
   type VeinId,
 } from "@/lib/data";
-import { analyzeFace, drawCover, ZOOM_BELOW, zoomToFace, type Analysis } from "@/lib/color";
-import { analyzeMesh, classifySeason, hexToLab, photoTrust } from "@/lib/color-mesh";
+import { analyzeFace, drawCover, hexToLab, ZOOM_BELOW, zoomToFace, type Analysis } from "@/lib/color/analysis";
+import { analyzeMesh, classifySeason, photoTrust } from "@/lib/color/mesh";
 import { PHOTO_ACCEPT, PHOTO_FORMATS, photoProblem } from "@/lib/files";
-import { designLook, PROBADOR_3D_MEDIDA } from "@/lib/look";
 import { faceLandmarker } from "@/lib/vision";
 import { useLliw } from "@/lib/store";
+import { Ask } from "./Ask";
+import { DRAFT, readDraft, type Draft } from "./draft";
 import { DrapeCompare } from "./Drapes";
 import { FaceScan } from "./FaceScan";
-import { PaletteFan } from "./PaletteFan";
+import { SeasonResult } from "./SeasonResult";
+import { Steps } from "./TestSteps";
 
 type Stage = "idle" | "camera" | "photo";
 
@@ -41,41 +40,11 @@ const TIPS = [
   "Ojos bien abiertos: así corregimos la luz.",
 ];
 
-const STEPS = ["Foto", "Preguntas", "Colores", "Tu paleta"];
-
 /** Desplaza hasta el elemento solo si no se ve entero (en el celular queda debajo de los consejos). */
 function reveal(el: HTMLElement | null) {
   if (!el) return;
   const r = el.getBoundingClientRect();
   if (r.top < 80 || r.bottom > window.innerHeight - 80) el.scrollIntoView({ behavior: "smooth", block: "center" });
-}
-
-/**
- * El test en curso se recuerda solo en esta pestaña, para que al recargar la página siga donde iba (y no
- * salte al resultado anterior). Se guardan las respuestas, nunca la foto: el consentimiento promete que no
- * se guarda, así que al recargar hay que volver a tomarla o subirla.
- */
-const DRAFT = "lliw-test-en-curso";
-type Draft = {
-  testing?: boolean;
-  noPhoto?: boolean;
-  consent?: boolean;
-  /** Había una foto puesta cuando se recargó. */
-  hadPhoto?: boolean;
-  hair?: HairId | "";
-  eye?: EyeId | "";
-  skinTone?: SkinId | "";
-  vein?: VeinId | "";
-  metal?: MetalId | "";
-};
-
-function readDraft(): Draft {
-  if (typeof window === "undefined") return {};
-  try {
-    return (JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Draft | null) ?? {};
-  } catch {
-    return {};
-  }
 }
 
 export function ColorTest() {
@@ -592,162 +561,5 @@ export function ColorTest() {
         </div>
       </div>
     </div>
-  );
-}
-
-/** Una pregunta de opción única con su etiqueta visible. */
-function Ask<T extends string>({
-  id,
-  label,
-  hint,
-  value,
-  options,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  /** Una ayuda corta bajo el campo. */
-  hint?: string;
-  value: T | "";
-  options: readonly { id: T; name: string }[];
-  onChange: (v: T) => void;
-}) {
-  return (
-    <div>
-      <Label htmlFor={id}>{label}</Label>
-      <Select
-        id={id}
-        value={value}
-        options={options.map((o) => ({ value: o.id, label: o.name }))}
-        onChange={(v) => onChange(v as T)}
-        describedBy={hint ? `${id}-hint` : undefined}
-      />
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1.5 text-sm text-mute">
-          {hint}
-        </p>
-      )}
-    </div>
-  );
-}
-
-/** Pasos del test; en el celular solo se lee el nombre del paso actual. */
-function Steps({ current, labels = STEPS }: { current: number; labels?: string[] }) {
-  return (
-    <ol aria-label="Pasos del test" data-reveal-items className="mb-6 flex flex-wrap items-center gap-x-2 gap-y-2 text-sm sm:gap-x-3">
-      {labels.map((s, i) => {
-        const done = i < current;
-        const on = i === current;
-        return (
-          <li key={s} aria-current={on ? "step" : undefined} className="flex items-center gap-2 sm:gap-3">
-            {i > 0 && <span aria-hidden className={`h-px w-4 sm:w-8 ${done || on ? "bg-wine/50" : "bg-line"}`} />}
-            <span
-              className={`tabular flex size-7 shrink-0 items-center justify-center rounded-[2px] text-[0.8rem] ${
-                done
-                  ? "bg-wine text-on-wine"
-                  : on
-                    ? "border-2 border-wine font-medium text-wine"
-                    : "border border-line text-mute"
-              }`}
-            >
-              {done ? <Check aria-hidden size={14} /> : i + 1}
-            </span>
-            <span className={`${on ? "font-medium text-ink" : "sr-only text-mute sm:not-sr-only"}`}>
-              {s}
-              {done && <span className="sr-only"> (listo)</span>}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-export function SeasonResult({ onRetake }: { onRetake?: () => void }) {
-  const router = useRouter();
-  const { season, skin, hair, silhouette, setResult, setOutfit } = useLliw();
-  if (!season || !skin) return null;
-  const P = SEASONS[season];
-  const tone = skin.lean ? `neutro, tirando a ${skin.lean}` : skin.undertone;
-  const metal = P.metal === "oro" ? "dorados" : "plateados";
-  const swap = () => skin.near && setResult(skin.near, { ...skin, near: season }, hair);
-  const see3d = () => {
-    setOutfit(() => designLook(silhouette));
-    router.push(PROBADOR_3D_MEDIDA);
-  };
-  return (
-    <section className="overflow-hidden rounded-3xl border border-line bg-card">
-      {/* Jerarquía: primero la estación (lo que vino a saber), luego el porqué (su piel), en segundo plano. En dos
-          columnas solo desde 1024 px: en una tablet la del tono de piel dejaba al título en ~170 px y la palabra
-          de la estación se partía. */}
-      <div className="grid grid-cols-1 gap-6 p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-10">
-        <div>
-          <h2 className="text-[clamp(2.3rem,5vw,3.6rem)] leading-none">Tu paleta es {season}</h2>
-          <p className="mt-3 max-w-[46ch] text-[1.05rem] text-mute">
-            Estos son los colores que más te favorecen. En accesorios, mejor {metal}.
-          </p>
-          {skin.noPhoto && (
-            <p className="mt-4 max-w-[60ch] rounded-[4px] border border-line bg-blush px-4 py-3 text-[0.95rem]">
-              Hiciste el test sin foto, así que es una estimación con tus respuestas. Tu asesora la confirma en el
-              taller con telas reales; si quieres más precisión, repite el test con tu foto.
-            </p>
-          )}
-          {skin.near && (
-            <div className="mt-4 rounded-2xl bg-blush px-4 py-3 text-[0.95rem]">
-              <p>
-                Quedaste cerca de <span className="font-medium">{skin.near}</span>: tienes rasgos de las dos. Tu
-                asesora lo define en el taller con telas reales.
-              </p>
-              <button
-                type="button"
-                onClick={swap}
-                className="mt-1 font-medium text-wine underline underline-offset-4 hover:text-wine-deep"
-              >
-                Usar {skin.near} como mi paleta
-              </button>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-4 border-t border-line pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-8">
-          <span className="weave pinked h-24 w-20 shrink-0" style={{ backgroundColor: skin.hex }} aria-hidden />
-          <div>
-            <p className="text-sm text-mute">{skin.noPhoto ? "Tu tono de piel, según tu respuesta" : "Tu tono de piel"}</p>
-            <p className="text-lg font-medium">Piel {skin.depth}</p>
-            <p className="text-sm text-mute">
-              Subtono {tone}
-              {skin.contrast ? `, contraste ${skin.contrast}` : ""}
-            </p>
-          </div>
-        </div>
-      </div>
-      {/* El momento del resultado: la paleta llega como un muestrario de telas que se abre en abanico. */}
-      <div className="border-t border-line px-4 pt-10 pb-8 sm:px-10">
-        <PaletteFan colors={P.colors} metal={P.metal === "oro" ? "oro" : "plata"} />
-      </div>
-      <div className="border-t border-line p-6 sm:p-10">
-        <p>
-          <span className="font-medium">Mejor evita:</span> {P.avoid.join(", ")}.
-        </p>
-        <p className="mt-2">
-          Para un conjunto sastre, prueba el blazer en {P.colors[0].name.toLowerCase()}, la blusa en{" "}
-          {P.colors[7].name.toLowerCase()} y el pantalón en {P.colors[6].name.toLowerCase()}.
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <ButtonLink href="/probador">Ver prendas que van con mi paleta</ButtonLink>
-          <Button variant="line" onClick={see3d}>
-            Ver ese conjunto en 3D
-          </Button>
-          {onRetake && (
-            <Button variant="ghost" onClick={onRetake}>
-              <RotateCcw aria-hidden size={17} /> Repetir el test
-            </Button>
-          )}
-        </div>
-        <p className="mt-6 max-w-[70ch] text-sm text-mute">
-          Es una estimación hecha con tu foto, tus respuestas y la comparación de colores. Tu asesora Lliw la confirma en
-          el taller con luz controlada y telas reales.
-        </p>
-      </div>
-    </section>
   );
 }

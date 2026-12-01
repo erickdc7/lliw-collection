@@ -3,6 +3,8 @@
 import Image from "next/image";
 import { useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { MessageCircle } from "lucide-react";
+import { btn } from "@/components/ui";
+import { invitation, nameProblem } from "@/lib/amigas";
 import { gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/motion";
 
 /*
@@ -20,30 +22,6 @@ const STEPS = [
   "Tu amiga agenda su cita y concreta su primera prenda.",
   "Cuando ella compre, te escribimos por WhatsApp para darte tu 10 %.",
 ];
-
-/** Curva de salida fuerte del sitio (--ease-out), para las transiciones de Tailwind. */
-const EASE = "ease-[cubic-bezier(0.23,1,0.32,1)]";
-
-/**
- * Nombre y apellido: con el nombre solo, el taller podría confundir a dos clientas que se llaman igual y no
- * sabría a quién darle el 10 %. Devuelve el aviso a mostrar, o "" si está bien.
- */
-function nameProblem(name: string) {
-  const words = name.trim().split(/\s+/).filter((w) => w.length >= 2);
-  if (!words.length) return "Escribe tu nombre y apellido para que podamos darte tu 10 %.";
-  if (words.length < 2) return "Agrega tu apellido: así no te confundimos con otra clienta.";
-  return "";
-}
-
-/** El texto que llega a la amiga, con el nombre de quien la recomienda. */
-function invitation(name: string) {
-  const site = typeof window === "undefined" ? "" : window.location.origin;
-  return (
-    "¡Hola! Te recomiendo Lliw Collection, sastrería femenina a medida en Trujillo. " +
-    `Haz gratis su test de color: ${site}/test . ` +
-    `Di que vas de parte de ${name.trim().replace(/\s+/g, " ")} (Amigas Lliw) y tendrás asesoría prioritaria.`
-  );
-}
 
 export function AmigasLliw() {
   const root = useRef<HTMLElement>(null);
@@ -115,7 +93,7 @@ export function AmigasLliw() {
 
   // Cada mitad del boleto gira sobre su esquina de abajo, hacia afuera: el corte se abre desde arriba.
   const half = (side: "l" | "r") =>
-    `pinked-y relative bg-card px-4 py-5 sm:px-6 transition-[translate,rotate] duration-500 ${EASE} motion-reduce:transition-none ${
+    `pinked-y relative bg-card px-4 py-5 sm:px-6 transition-[translate,rotate] duration-500 ease-out motion-reduce:transition-none ${
       side === "l"
         ? `origin-bottom-left ${sent ? "-translate-x-1 -rotate-2 sm:-translate-x-2 sm:-rotate-3" : "group-hover/ticket:-rotate-1"}`
         : `origin-bottom-right ${sent ? "translate-x-1 rotate-2 sm:translate-x-2 sm:rotate-3" : "group-hover/ticket:rotate-1"}`
@@ -194,7 +172,7 @@ export function AmigasLliw() {
               </div>
               <button
                 type="submit"
-                className="press inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-[3px] bg-wine px-5 py-2.5 text-[0.95rem] font-medium text-on-wine shadow-[0_8px_18px_-10px_rgb(87_9_26/0.7)] hover:bg-wine-deep"
+                className={btn("wine", "shrink-0")}
               >
                 <MessageCircle aria-hidden size={18} /> Invitar por WhatsApp
               </button>
@@ -224,7 +202,7 @@ export function AmigasLliw() {
                   width={1200}
                   height={1799}
                   sizes="(min-width: 1024px) 440px, 78vw"
-                  className={`aspect-[4/5] w-full object-cover object-[50%_35%] transition-[scale] duration-700 ${EASE} hover:scale-[1.03] motion-reduce:transition-none`}
+                  className={`aspect-[4/5] w-full object-cover object-[50%_35%] transition-[scale] duration-700 ease-out hover:scale-[1.03] motion-reduce:transition-none`}
                 />
               </div>
             </figure>
@@ -237,7 +215,7 @@ export function AmigasLliw() {
                   width={1200}
                   height={1832}
                   sizes="(min-width: 1024px) 260px, 46vw"
-                  className={`aspect-[3/4] w-full object-cover object-[50%_25%] transition-[scale] duration-700 ${EASE} hover:scale-[1.03] motion-reduce:transition-none`}
+                  className={`aspect-[3/4] w-full object-cover object-[50%_25%] transition-[scale] duration-700 ease-out hover:scale-[1.03] motion-reduce:transition-none`}
                 />
               </div>
             </figure>

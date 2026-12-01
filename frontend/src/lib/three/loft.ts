@@ -144,7 +144,7 @@ export function drape(rings: Ring[], { drop = 0.5, bridge = 3, vsmooth = 2 } = {
   }
   // 3) Suavizado vertical (promedio de vecinos), sin quedar por dentro del cuerpo.
   const V = R.map((row, i) =>
-    row.map((v, j) => {
+    row.map((_, j) => {
       let s = 0;
       let n = 0;
       for (let k = -vsmooth; k <= vsmooth; k++) {

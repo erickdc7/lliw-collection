@@ -344,8 +344,6 @@ export const EASE_OPTIONS = [
   { value: 1.7, label: "Holgado" },
 ];
 
-export const DEFAULT_MEASURES: Measures = { H: 165, B: 90, W: 72, C: 98 };
-
 /* ---------- Tienda ---------- */
 
 export const STORE = {

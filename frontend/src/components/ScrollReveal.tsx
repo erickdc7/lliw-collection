@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
-import { gsap } from "@/lib/motion";
+import { afterIntro, gsap } from "@/lib/motion";
 
 /**
  * Aparición de cada sección cuando llega a la pantalla, con GSAP y UNA sola vez: lo que ya apareció no se
@@ -116,14 +116,12 @@ export function ScrollReveal() {
       mo.observe(document.body, { childList: true, subtree: true });
     };
     // En la portada, con la animación del logo, las secciones esperan a que se levante la cartulina.
-    const waiting = html.dataset.intro === "on";
-    if (waiting) window.addEventListener("lliw:intro-exit", start, { once: true });
-    else start();
+    const cancelStart = afterIntro(start);
 
     // Lo que quedó esperando y sigue en la página tras cambiar de ruta (p. ej. el pie) se registra de nuevo
     // en la siguiente pasada, que tiene su propio registro.
     return () => {
-      window.removeEventListener("lliw:intro-exit", start);
+      cancelStart();
       cancelAnimationFrame(frame);
       clearTimeout(retry);
       mo.disconnect();

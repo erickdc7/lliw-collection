@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { printOn } from "@/lib/contrast";
+import { printOn } from "@/lib/color/contrast";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
 type Swatch = { name: string; hex: string };
@@ -142,7 +142,7 @@ export function PaletteFan({
                 onFocus={() => setSel(i)}
                 // Sombra con drop-shadow (sigue la forma, dientes incluidos). Con box-shadow, la sombra de la caja
                 // asomaba entre diente y diente y se veía como una raya en la punta.
-                className={`swatch-top weave block h-full w-full rounded-b-[3px] transition-[translate,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-offset-4 ${
+                className={`swatch-top weave block h-full w-full rounded-b-[3px] transition-[translate,filter] duration-200 ease-out focus-visible:outline-offset-4 ${
                   on ? "-translate-y-3.5 drop-shadow-[0_10px_9px_rgb(28_26_24/0.38)]" : "drop-shadow-[0_1px_1.5px_rgb(28_26_24/0.25)]"
                 }`}
                 style={{ "--c": c.hex } as CSSProperties}

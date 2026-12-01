@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, type ReactNode } from "react";
-import { gsap, useGSAP } from "@/lib/motion";
+import { afterIntro, gsap, useGSAP } from "@/lib/motion";
 
 /** La aguja entra un poco antes del inicio de la costura y sale un poco después del final. */
 const LEAD = 10;
@@ -137,12 +137,10 @@ export function Stitched({ children, className }: { children: ReactNode; classNa
       const start = () =>
         root.current?.querySelectorAll<HTMLElement>("[data-stitch]:not([data-stitched])").forEach((el) => io.observe(el));
       // En la portada, con la animación del logo, se espera a que se levante la cartulina.
-      const waiting = html.dataset.intro === "on";
-      if (waiting) window.addEventListener("lliw:intro-exit", start, { once: true });
-      else start();
+      const cancelStart = afterIntro(start);
 
       return () => {
-        window.removeEventListener("lliw:intro-exit", start);
+        cancelStart();
         io.disconnect();
       };
     },

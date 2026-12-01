@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
-import type { Analysis } from "@/lib/color";
+import type { Analysis } from "@/lib/color/analysis";
 import { gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
 if (typeof window !== "undefined") gsap.registerPlugin(DrawSVGPlugin);

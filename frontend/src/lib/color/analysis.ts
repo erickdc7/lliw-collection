@@ -37,6 +37,12 @@ export function toLab(r: number, g: number, b: number): [number, number, number]
   return [116 * t(Y) - 16, 500 * (t(X) - t(Y)), 200 * (t(Y) - t(Z))];
 }
 
+/** Color «#rrggbb» a Lab (lo usan el resultado del test y las recomendaciones de prendas). */
+export function hexToLab(hex: string): [number, number, number] {
+  const n = parseInt(hex.slice(1), 16);
+  return toLab(n >> 16, (n >> 8) & 255, n & 255);
+}
+
 /** Dibuja la fuente recortada a 480×640 (cover). */
 export function drawCover(
   ctx: CanvasRenderingContext2D,

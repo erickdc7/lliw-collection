@@ -86,7 +86,7 @@ export function ColorCampaign() {
 
         {/* La hoja con el abanico: toma un tono suave del color que se levanta (al tocarlo o pasar el mouse). */}
         <div
-          className="relative flex flex-col justify-center rounded-b-[4px] px-5 pt-24 pb-8 transition-[background-color] duration-500 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none sm:px-10 lg:rounded-r-[4px] lg:rounded-bl-none lg:pt-12"
+          className="relative flex flex-col justify-center rounded-b-[4px] px-5 pt-24 pb-8 transition-[background-color] duration-500 ease-out motion-reduce:transition-none sm:px-10 lg:rounded-r-[4px] lg:rounded-bl-none lg:pt-12"
           style={{ backgroundColor: `color-mix(in oklab, ${tint} 16%, var(--card))` } as CSSProperties}
         >
           {/* La etiqueta del 10 %, cosida sobre la unión de la tapa y la hoja. */}
@@ -97,7 +97,7 @@ export function ColorCampaign() {
               onClick={openWelcomeOffer}
               className="group block drop-shadow-[0_14px_16px_rgb(28_26_24/0.35)]"
             >
-              <span className="pinked-all flex flex-col items-center bg-on-wine px-5 pt-4 pb-5 text-center text-ink transition-transform duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:-translate-y-1">
+              <span className="pinked-all flex flex-col items-center bg-on-wine px-5 pt-4 pb-5 text-center text-ink transition-transform duration-200 ease-out group-hover:-translate-y-1">
                 <span className="border-y border-dashed border-wine/40 px-1 py-2">
                   <span className="block font-display text-[2.6rem] leading-none text-wine">10 %</span>
                   <span className="mt-1 block text-[0.8rem] leading-tight">en tu primera prenda</span>

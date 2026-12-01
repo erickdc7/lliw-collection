@@ -13,9 +13,9 @@ import {
   type HairId,
   type SeasonName,
   type SkinId,
-} from "./data";
-import type { SkinResult } from "./store";
-import { toLab, type Analysis, type Check, type Lab, type Sample } from "./color";
+} from "../data";
+import type { SkinResult } from "../store";
+import { hexToLab, toLab, type Analysis, type Check, type Lab, type Sample } from "./analysis";
 
 type Pt = { x: number; y: number };
 type RGB = [number, number, number];
@@ -29,10 +29,6 @@ const median = (a: number[]) => {
 const medianRGB = (px: number[][]): RGB => [0, 1, 2].map((k) => median(px.map((c) => c[k]))) as RGB;
 const luma = (c: number[]) => 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2];
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-export const hexToLab = (hex: string): Lab => {
-  const n = parseInt(hex.slice(1), 16);
-  return toLab(n >> 16, (n >> 8) & 255, n & 255);
-};
 
 /** Contorno del rostro en la malla de MediaPipe (en orden, desde la frente y alrededor). */
 const FACE_OVAL = [

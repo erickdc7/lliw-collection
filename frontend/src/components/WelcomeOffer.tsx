@@ -3,7 +3,6 @@
 import Image from "next/image";
 import { useEffect, useId, useState } from "react";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { useLliw } from "@/lib/store";
 import { whatsappLink } from "@/lib/look";
@@ -44,6 +43,9 @@ export function WelcomeOffer() {
   const [error, setError] = useState("");
   const [issued, setIssued] = useState<string | null>(null);
   const id = useId();
+  // Sigue montado mientras dura su salida (unos 180 ms); se desmonta al terminar la transición.
+  const [mounted, setMounted] = useState(false);
+  if (open && !mounted) setMounted(true);
 
   // Abrir a pedido, en cualquier página.
   useEffect(() => {
@@ -91,105 +93,107 @@ export function WelcomeOffer() {
     setError("");
   };
 
+  if (!mounted) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.aside
-          role="dialog"
-          aria-labelledby={`${id}-t`}
-          initial={{ opacity: 0, y: 24, filter: "blur(6px)" }}
-          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={{ opacity: 0, y: 16, transition: { duration: 0.18 } }}
-          transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-          className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-1 overflow-hidden rounded-[4px] border border-line bg-card text-ink shadow-[0_28px_60px_-28px_rgb(28_26_24/0.6)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[560px] sm:grid-cols-[200px_1fr]"
-        >
-          {/* La tela de la que está hecho el blazer, con la prenda encima (solo desde tablet). */}
-          <div aria-hidden className="weave pinked relative hidden bg-fab-azul sm:block">
-            {/* Sombra: el blazer azul marino se apoya sobre su misma tela y, sin ella, se pierde. */}
-            <Image
-              src="/garments/catalogo/val-azul.webp"
-              alt=""
-              fill
-              sizes="200px"
-              className="object-contain p-5 drop-shadow-[0_14px_18px_rgb(0_0_0/0.55)]"
+    // Entrada y salida con CSS (sin librería de animación): entra desde abajo y desenfocado con
+    // @starting-style y, al cerrarse, baja y se desvanece rápido; al terminar la salida se desmonta.
+    // Con «reducir movimiento» solo cambia la opacidad, en un instante.
+    <aside
+      role="dialog"
+      aria-labelledby={`${id}-t`}
+      aria-hidden={!open || undefined}
+      inert={!open}
+      data-closing={!open || undefined}
+      onTransitionEnd={(e) => {
+        if (!open && e.target === e.currentTarget && e.propertyName === "opacity") setMounted(false);
+      }}
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 grid grid-cols-1 overflow-hidden rounded-[4px] border border-line bg-card text-ink shadow-[0_28px_60px_-28px_rgb(28_26_24/0.6)] sm:inset-x-auto sm:right-6 sm:bottom-6 sm:w-[560px] sm:grid-cols-[200px_1fr] transition-[opacity,translate,filter] duration-500 ease-out-expo starting:translate-y-6 starting:opacity-0 starting:blur-[6px] data-closing:translate-y-4 data-closing:opacity-0 data-closing:duration-[180ms] data-closing:ease-out motion-reduce:translate-y-0 motion-reduce:blur-none motion-reduce:duration-1"
+    >
+      {/* La tela de la que está hecho el blazer, con la prenda encima (solo desde tablet). */}
+      <div aria-hidden className="weave pinked relative hidden bg-fab-azul sm:block">
+        {/* Sombra: el blazer azul marino se apoya sobre su misma tela y, sin ella, se pierde. */}
+        <Image
+          src="/garments/catalogo/val-azul.webp"
+          alt=""
+          fill
+          sizes="200px"
+          className="object-contain p-5 drop-shadow-[0_14px_18px_rgb(0_0_0/0.55)]"
+        />
+        <span className="ref-label absolute bottom-4 left-4">Valentina, azul presidencial</span>
+      </div>
+      <button
+        type="button"
+        onClick={close}
+        aria-label="Cerrar aviso"
+        className="press absolute top-2 right-2 inline-flex size-10 items-center justify-center rounded-[3px] text-mute hover:bg-blush hover:text-ink"
+      >
+        <X size={18} aria-hidden />
+      </button>
+      <div className="p-5 sm:p-6">
+        {!issued ? (
+          <form onSubmit={submit} noValidate>
+            <h2 id={`${id}-t`} className="pr-10 text-[1.9rem] leading-none text-ink">
+              10 % en tu primera prenda
+            </h2>
+            <p className="mt-1.5 text-sm text-mute">
+              Déjanos tu celular o correo y te damos tu código de bienvenida para tu primera prenda a medida.
+            </p>
+            <label htmlFor={`${id}-c`} className="mt-4 mb-1 block text-sm">
+              Celular o correo
+            </label>
+            <input
+              id={`${id}-c`}
+              value={contact}
+              onChange={(e) => setContact(e.target.value)}
+              autoComplete="email"
+              placeholder="987 654 321 o tu@correo.com"
+              className="field"
             />
-            <span className="ref-label absolute bottom-4 left-4">Valentina, azul presidencial</span>
+            <label className="mt-3 flex items-start gap-2.5 text-[0.82rem] leading-snug text-mute">
+              <input
+                type="checkbox"
+                checked={consent}
+                onChange={(e) => setConsent(e.target.checked)}
+                className="mt-0.5 size-4 shrink-0"
+              />
+              Acepto recibir mi código y novedades de Lliw Collection. Mis datos están protegidos por la Ley N.&#8288;°&nbsp;29733.
+            </label>
+            <p aria-live="polite" className="mt-2 min-h-5 text-sm text-bad">
+              {error}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="submit" className={btn("wine")}>
+                Quiero mi descuento
+              </button>
+              <Button variant="ghost" onClick={close}>
+                Ahora no
+              </Button>
+            </div>
+          </form>
+        ) : (
+          <div>
+            <h2 id={`${id}-t`} className="pr-10 text-[1.9rem] leading-tight text-ink">
+              Tu código: <span className="tabular font-sans font-medium">{issued}</span>
+            </h2>
+            <p className="mt-1.5 text-sm text-mute">
+              Se aplica solo en la cotización de tu look. Guárdalo en tu WhatsApp para no perderlo.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <a
+                className={btn("wine")}
+                target="_blank"
+                rel="noopener"
+                href={whatsappLink(`Mi código de bienvenida de Lliw Collection: ${issued} (10 % en mi primer pedido)`)}
+              >
+                Guardar en WhatsApp
+              </a>
+              <Button variant="ghost" onClick={() => setOpen(false)}>
+                Seguir explorando
+              </Button>
+            </div>
           </div>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Cerrar aviso"
-            className="press absolute top-2 right-2 inline-flex size-10 items-center justify-center rounded-[3px] text-mute hover:bg-blush hover:text-ink"
-          >
-            <X size={18} aria-hidden />
-          </button>
-          <div className="p-5 sm:p-6">
-            {!issued ? (
-              <form onSubmit={submit} noValidate>
-                <h2 id={`${id}-t`} className="pr-10 text-[1.9rem] leading-none text-ink">
-                  10 % en tu primera prenda
-                </h2>
-                <p className="mt-1.5 text-sm text-mute">
-                  Déjanos tu celular o correo y te damos tu código de bienvenida para tu primera prenda a medida.
-                </p>
-                <label htmlFor={`${id}-c`} className="mt-4 mb-1 block text-sm">
-                  Celular o correo
-                </label>
-                <input
-                  id={`${id}-c`}
-                  value={contact}
-                  onChange={(e) => setContact(e.target.value)}
-                  autoComplete="email"
-                  placeholder="987 654 321 o tu@correo.com"
-                  className="field"
-                />
-                <label className="mt-3 flex items-start gap-2.5 text-[0.82rem] leading-snug text-mute">
-                  <input
-                    type="checkbox"
-                    checked={consent}
-                    onChange={(e) => setConsent(e.target.checked)}
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  Acepto recibir mi código y novedades de Lliw Collection. Mis datos están protegidos por la Ley N.&#8288;°&nbsp;29733.
-                </label>
-                <p aria-live="polite" className="mt-2 min-h-5 text-sm text-bad">
-                  {error}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="submit" className={btn("wine")}>
-                    Quiero mi descuento
-                  </button>
-                  <Button variant="ghost" onClick={close}>
-                    Ahora no
-                  </Button>
-                </div>
-              </form>
-            ) : (
-              <div>
-                <h2 id={`${id}-t`} className="pr-10 text-[1.9rem] leading-tight text-ink">
-                  Tu código: <span className="tabular font-sans font-medium">{issued}</span>
-                </h2>
-                <p className="mt-1.5 text-sm text-mute">
-                  Se aplica solo en la cotización de tu look. Guárdalo en tu WhatsApp para no perderlo.
-                </p>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <a
-                    className={btn("wine")}
-                    target="_blank"
-                    rel="noopener"
-                    href={whatsappLink(`Mi código de bienvenida de Lliw Collection: ${issued} (10 % en mi primer pedido)`)}
-                  >
-                    Guardar en WhatsApp
-                  </a>
-                  <Button variant="ghost" onClick={() => setOpen(false)}>
-                    Seguir explorando
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </motion.aside>
-      )}
-    </AnimatePresence>
+        )}
+      </div>
+    </aside>
   );
 }

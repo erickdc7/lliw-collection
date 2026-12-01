@@ -7,7 +7,7 @@ import { useMemo, useRef, useState } from "react";
 import { MannequinView } from "@/components/three/MannequinView";
 import { Button } from "@/components/ui";
 import { HEIGHTS, SILHOUETTES, type HeightKey, type SilhouetteKey } from "@/lib/data";
-import { designLook, fullCatalog, PROBADOR_3D_MEDIDA, wear } from "@/lib/look";
+import { designLook, fullCatalog, nameParts, PROBADOR_3D_MEDIDA, wear } from "@/lib/look";
 import { rankCatalog } from "@/lib/recommend";
 import { useLliw } from "@/lib/store";
 import { MeasureFigure } from "./MeasureFigure";
@@ -176,7 +176,7 @@ export function StyleGuide() {
                       <button
                         type="button"
                         onClick={() => tryOn(item.id)}
-                        aria-label={`Probarme ${item.cj ? item.name.split(" · ")[0] : item.name}`}
+                        aria-label={`Probarme ${item.cj ? nameParts(item.name)[0] : item.name}`}
                         className="group relative flex h-full w-full flex-col rounded-2xl border border-line p-2.5 text-left transition-colors hover:border-line-strong"
                       >
                         {palette && (
@@ -193,7 +193,7 @@ export function StyleGuide() {
                           className="mt-3 h-24 w-full object-contain"
                         />
                         <span className="mt-2 text-[0.8rem] leading-snug">
-                          {item.cj ? item.name.split(" · ")[0] : item.name}
+                          {item.cj ? nameParts(item.name)[0] : item.name}
                         </span>
                       </button>
                     </li>

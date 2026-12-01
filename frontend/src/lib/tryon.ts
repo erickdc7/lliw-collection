@@ -28,9 +28,6 @@ export async function loadPhoto() {
   return photo;
 }
 
-/** Día en que la foto se borrará sola, para mostrárselo a la clienta. */
-export const photoExpiry = (p: StoredPhoto) => new Date(savedAt(p) + PHOTO_MAX_DAYS * 864e5);
-
 export async function savePhoto(blob: Blob): Promise<StoredPhoto> {
   const photo = { id: Date.now().toString(36), blob };
   await clearPhoto();
@@ -45,16 +42,6 @@ export async function clearPhoto() {
 }
 
 const resultKey = (photoId: string, lookId: string) => `${RESULT_PREFIX}${photoId}:${lookId}`;
-
-export async function loadResults(photoId: string) {
-  const all = (await keys()).map(String).filter((k) => k.startsWith(resultKey(photoId, "")));
-  const out: { lookId: string; blob: Blob }[] = [];
-  for (const k of all) {
-    const blob = await get<Blob>(k);
-    if (blob) out.push({ lookId: k.slice(resultKey(photoId, "").length), blob });
-  }
-  return out;
-}
 
 /**
  * Reduce la foto de la clienta (máx. 2048 px de alto) antes de guardarla. Se guarda con más detalle del

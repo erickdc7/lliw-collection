@@ -21,7 +21,7 @@ import { get } from "idb-keyval";
 import { Button, btn } from "@/components/ui";
 import { DESIGNS, SLOT_LABEL, type CatalogItem, type Slot } from "@/lib/data";
 import { PHOTO_ACCEPT, PHOTO_FORMATS, photoProblem } from "@/lib/files";
-import { findItem, fullCatalog } from "@/lib/look";
+import { findItem, fullCatalog, nameParts } from "@/lib/look";
 import { useLliw, type Outfit } from "@/lib/store";
 import { clearPhoto, loadPhoto, savePhoto, shrinkPhoto, tryOn, type StoredPhoto } from "@/lib/tryon";
 import { checkFullBody, type BodyCheck } from "@/lib/vision";
@@ -51,7 +51,7 @@ const AVOID = [
  * «Conjunto gris liso · saco» → «Saco gris liso». Las prendas cargadas por el taller van tal cual.
  */
 function shortName(it: CatalogItem) {
-  const [base, part] = it.name.split(" · ");
+  const [base, part] = nameParts(it.name);
   if (!part) return base;
   if (it.cj) return `${part[0].toUpperCase()}${part.slice(1)} ${base.replace(/^Conjunto\s+/i, "")}`;
   const words = base.split(" ");

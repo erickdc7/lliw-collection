@@ -3,6 +3,15 @@ import type { Outfit } from "./store";
 
 export const catalogKey = (id: string) => `cat:${id}`;
 
+/**
+ * Las prendas del catálogo se llaman «Modelo · color» (o «Conjunto … · saco»): devuelve las dos partes. Sin
+ * « · » (prendas que carga el taller), la segunda va vacía.
+ */
+export function nameParts(name: string): [string, string] {
+  const [base, part = ""] = name.split(" · ");
+  return [base, part];
+}
+
 /** Probador en el maniquí 3D, con la pestaña de diseños a medida abierta. */
 export const PROBADOR_3D_MEDIDA = "/probador?vista=3d&prendas=medida";
 

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BASE_CATALOG, type CatalogItem } from "@/lib/data";
-import { wear } from "@/lib/look";
+import { nameParts, wear } from "@/lib/look";
 import { useLliw } from "@/lib/store";
 
 /** Un modelo del taller con sus telas: Valentina en perla, plomo, azul y plata es una sola card. */
@@ -18,7 +18,7 @@ function models(): Model[] {
   const byKey = new Map<string, Model>();
   for (const it of BASE_CATALOG) {
     if (it.cj && it.type !== "bz") continue; // el conjunto se muestra por su saco
-    const [base, color = ""] = it.name.split(" · ");
+    const [base, color] = nameParts(it.name);
     const key = it.cj ?? base;
     let m = byKey.get(key);
     if (!m) {
@@ -90,7 +90,7 @@ function ModelCard({ model, onTry }: { model: Model; onTry: (it: CatalogItem) =>
           alt={item.name}
           width={300}
           height={375}
-          className="h-full w-full object-contain p-5 transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:scale-[1.03] sm:p-7"
+          className="h-full w-full object-contain p-5 transition-transform duration-300 ease-out group-hover:scale-[1.03] sm:p-7"
         />
       </div>
       <h3 className="mt-3 font-sans text-[0.98rem] leading-snug font-medium">{model.name}</h3>

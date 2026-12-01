@@ -1,4 +1,4 @@
-/* Generado desde public/brand/logo-hd.png (esqueleto de la línea y del vestido): no editar a mano. */
+/* Generado desde recursos/marca/logo-hd.png (esqueleto de la línea y del vestido): no editar a mano. */
 /*
  * La mujer y la L se dibujan trazo a trazo: la tinta sale de la punta del hilo, junto a la aguja, y
  * recorre cada trazo. Cada tramo de máscara lleva su capa (0 línea, 1 vestido), la distancia recorrida

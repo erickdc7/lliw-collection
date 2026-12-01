@@ -45,8 +45,7 @@
   --tape-ink: #3a2a12;
   /* Campaña «Amigas Lliw»: el rosa del fondo de su foto, para que la banda y la foto sean una sola tela. */
   --rosa: #f39a91;
-  --rosa-deep: #e5776d;
-  /* Nombres impresos sobre las telas: negro o blanco puros (src/lib/contrast.ts elige el de más contraste). */
+  /* Nombres impresos sobre las telas: negro o blanco puros (src/lib/color/contrast.ts elige el de más contraste). */
   --print-dark: #000;
   --print-light: #fff;
   /* Estados */
@@ -78,7 +77,6 @@
   --color-fab-camel: var(--fab-camel);
   --color-fab-negro: var(--fab-negro);
   --color-rosa: var(--rosa);
-  --color-rosa-deep: var(--rosa-deep);
   --color-print-dark: var(--print-dark);
   --color-print-light: var(--print-light);
   --color-on-azul-mute: var(--on-azul-mute);
@@ -185,71 +183,56 @@ p {
 }
 
 /*
- * Tela que se mueve (se levanta al tocarla): el diente se dibuja con un degradado bajo el borde, no con
- * una máscara. Con máscara, al animarse el navegador la pasa a otra capa y por un instante el borde
- * dentado se ve como una línea recta. Requiere --c con el color de la tela.
- */
-.swatch-cut {
-  position: relative;
-  background-color: var(--c);
-}
-/*
- * Los dientes se meten 1 px dentro de la tela: borde con borde, el suavizado de los dos cantos dejaba ver una
- * raya clara en la unión. Y cada baldosa del fondo es un reloj de arena (dos dientes enfrentados por la
+ * Canto de tijera picadora dibujado con un degradado por fuera del borde, no con una máscara: con máscara,
+ * al animarse el navegador pasa la tela a otra capa y por un instante el borde se ve recto, y la máscara
+ * tampoco deja pasar la sombra (drop-shadow del padre). Tres usos:
+ *   .swatch-cut  tela con los dientes abajo (telas de la portada); requiere --c con su color.
+ *   .swatch-top  tela con los dientes arriba (tiras del abanico de la paleta); requiere --c.
+ *   .pinked-y    dientes arriba y abajo (banda de Amigas, boleto); requiere --band y position.
+ * --z es el alto del diente.
+ *
+ * Los dientes se meten 1 px dentro de la tela: borde con borde, el suavizado de los dos cantos dejaba ver
+ * una raya clara en la unión. Y cada baldosa del fondo es un reloj de arena (dos dientes enfrentados por la
  * punta), del que se muestra solo la mitad que toca: así la baldosa empieza y termina en tela llena. Con la
- * tela girada, el navegador mezcla el borde de una baldosa con el opuesto; con un diente simple (punta
- * vacía de un lado, tela llena del otro) esa mezcla pintaba una raya clara sobre las puntas.
+ * tela girada, el navegador mezcla el borde de una baldosa con el opuesto; con un diente simple (punta vacía
+ * de un lado, tela llena del otro) esa mezcla pintaba una raya clara sobre las puntas.
  */
-.swatch-cut::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: calc(100% - 1px);
-  height: 6px;
-  background: conic-gradient(from -45deg, var(--c) 90deg, #0000 0 180deg, var(--c) 0 270deg, #0000 0) 50% 0 / 10px 12px
-    repeat-x;
-}
-
-/* La misma tela con el diente arriba: las tiras del abanico de la paleta (su punta es el canto picado). */
+.swatch-cut,
 .swatch-top {
+  --band: var(--c);
+  --z: 5px;
   position: relative;
   background-color: var(--c);
 }
-.swatch-top::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: calc(100% - 1px);
-  height: 6px;
-  background: conic-gradient(from -45deg, var(--c) 90deg, #0000 0 180deg, var(--c) 0 270deg, #0000 0) 50% 100% / 10px
-    12px repeat-x;
-}
-
-/*
- * Canto picado arriba y abajo, por fuera del borde: una banda de tela o un boleto. Con degradados y no con
- * máscara, para que no se aplane al moverse y deje pasar la sombra (drop-shadow del padre). Requiere --band
- * con el color de la tela; --z es el alto del diente. El elemento necesita position (relative u otra).
- * Los dientes se meten 1 px dentro de la tela y se dibujan como en .swatch-cut, sin rayas al girar.
- */
 .pinked-y {
   --z: 6px;
 }
+.swatch-top::before,
+.swatch-cut::after,
 .pinked-y::before,
 .pinked-y::after {
   content: "";
   position: absolute;
   inset-inline: 0;
   height: calc(var(--z) + 1px);
-  pointer-events: none;
   background: conic-gradient(from -45deg, var(--band) 90deg, #0000 0 180deg, var(--band) 0 270deg, #0000 0) 50% 0 /
     calc(2 * var(--z)) calc(2 * var(--z) + 2px) repeat-x;
 }
+/* Dientes arriba: se muestra la mitad de abajo de cada baldosa. */
+.swatch-top::before,
 .pinked-y::before {
   bottom: calc(100% - 1px);
   background-position-y: 100%;
 }
+/* Dientes abajo: la mitad de arriba. */
+.swatch-cut::after,
 .pinked-y::after {
   top: calc(100% - 1px);
+}
+/* En la banda y el boleto los dientes no reciben clics (las telas sí: su canto también se toca). */
+.pinked-y::before,
+.pinked-y::after {
+  pointer-events: none;
 }
 
 /* Cinta métrica horizontal (Estilo y cortes): marcas cada 10 px y una más larga cada 50 px. */
@@ -384,18 +367,6 @@ select.field {
 
 input[type="checkbox"] {
   accent-color: var(--wine);
-}
-
-/* Cinta métrica (vertical), usada junto al maniquí. */
-.tape-v {
-  background-color: var(--tape);
-  background-image:
-    repeating-linear-gradient(to bottom, var(--tape-ink) 0 1px, transparent 1px 50px),
-    repeating-linear-gradient(to bottom, var(--tape-ink) 0 1px, transparent 1px 10px);
-  background-size:
-    60% 100%,
-    32% 100%;
-  background-repeat: no-repeat;
 }
 
 /* Presión de botón (Emil): respuesta inmediata al toque. */

@@ -2,9 +2,9 @@
 
 import { useRef, useState, type CSSProperties } from "react";
 import { ButtonLink } from "@/components/ui";
-import { printOn } from "@/lib/contrast";
+import { printOn } from "@/lib/color/contrast";
 import { SEASONS, type SeasonName } from "@/lib/data";
-import { EASE_OUT, gsap, MOTION_OK, useGSAP } from "@/lib/motion";
+import { afterIntro, EASE_OUT, gsap, MOTION_OK, useGSAP } from "@/lib/motion";
 
 /** Cómo se lee cada estación en el muestrario (el margen impreso de cada hilera). */
 const ROWS: { season: SeasonName; note: string }[] = [
@@ -28,9 +28,7 @@ export function Hero() {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         // Si se está viendo la animación del logo, la portada entra cuando la cartulina se levanta.
-        const waiting = document.documentElement.dataset.intro === "on";
-        const tl = gsap.timeline({ defaults: { ease: EASE_OUT }, paused: waiting });
-        if (waiting) window.addEventListener("lliw:intro-exit", () => tl.play(), { once: true });
+        const tl = gsap.timeline({ defaults: { ease: EASE_OUT }, paused: true });
         tl.fromTo("[data-hero-text]", { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.07 })
           .fromTo(
             "[data-swatch]",
@@ -41,6 +39,7 @@ export function Hero() {
           )
           .fromTo("[data-row-label]", { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.6, stagger: 0.08 }, 0.3);
         gsap.set(root.current, { visibility: "visible" });
+        return afterIntro(() => tl.play());
       });
       mm.add("(prefers-reduced-motion: reduce)", () => gsap.set(root.current, { visibility: "visible" }));
       return () => mm.revert();
@@ -93,7 +92,7 @@ export function Hero() {
                       onClick={() => setLifted(on ? null : id)}
                       onPointerEnter={(e) => e.pointerType === "mouse" && setLifted(id)}
                       onPointerLeave={(e) => e.pointerType === "mouse" && setLifted((l) => (l === id ? null : l))}
-                      className={`swatch-cut weave h-[calc(3.5rem-5px)] transition-[translate,filter] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] sm:h-[calc(4rem-5px)] ${
+                      className={`swatch-cut weave h-[calc(3.5rem-5px)] transition-[translate,filter] duration-200 ease-out sm:h-[calc(4rem-5px)] ${
                         on ? "z-10 -translate-y-1.5 drop-shadow-[0_10px_8px_rgb(28_26_24/0.28)]" : ""
                       }`}
                       style={{ "--c": c.hex } as CSSProperties}
@@ -102,7 +101,7 @@ export function Hero() {
                           (con un respiro tras levantarse la tela) y se va rápido, sin estorbar al pasar. */}
                       <span className="absolute bottom-2 left-1.5 hidden overflow-hidden pr-1 text-left text-[0.72rem] leading-tight sm:block">
                         <span
-                          className={`block transition-[opacity,translate,filter] ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                          className={`block transition-[opacity,translate,filter] ease-out ${
                             on
                               ? "translate-y-0 opacity-100 blur-none delay-[60ms] duration-[320ms]"
                               : "translate-y-[0.9em] opacity-0 blur-[2px] delay-0 duration-[140ms]"
